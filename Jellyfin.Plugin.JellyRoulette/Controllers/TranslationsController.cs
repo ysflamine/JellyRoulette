@@ -13,16 +13,16 @@ namespace Jellyfin.Plugin.JellyRoulette.Controllers
         [HttpGet]
         public IActionResult GetTranslations([FromQuery] string lang = "en")
         {
-            // 1. Normalizar: soporta español (es), alemán (de) e inglés (en, fallback seguro)
+            // 1. Normalize: supports Spanish (es), German (de), and English (en, safe fallback)
             var code = (lang ?? "en").Trim();
             var normalizedLang = code.StartsWith("es", System.StringComparison.OrdinalIgnoreCase) ? "es"
                 : code.StartsWith("de", System.StringComparison.OrdinalIgnoreCase) ? "de"
                 : "en";
             
-            // 2. El nombre del recurso debe coincidir con: [RootNamespace].[Carpeta].[Archivo]
+            // 2. Resource name must match: [RootNamespace].[Folder].[File]
             var resourceName = $"Jellyfin.Plugin.JellyRoulette.translations.{normalizedLang}.json";
 
-            // 3. Leer el archivo incrustado en la DLL
+            // 3. Read the embedded file from the assembly
             var assembly = Assembly.GetExecutingAssembly();
             using var stream = assembly.GetManifestResourceStream(resourceName);
             
@@ -32,7 +32,7 @@ namespace Jellyfin.Plugin.JellyRoulette.Controllers
                 return Content(reader.ReadToEnd(), "application/json; charset=utf-8");
             }
 
-            // 4. Fallback extremo por si acaso (devuelve un JSON vacío)
+            // 4. Extreme fallback: return an empty JSON object
             return Content("{}", "application/json; charset=utf-8");
         }
     }

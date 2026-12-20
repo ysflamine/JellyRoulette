@@ -1,38 +1,47 @@
 namespace Jellyfin.Plugin.JellyRoulette.Models;
 
 /// <summary>
-/// Filtros que el frontend envía a la API. Se declaran como <c>record</c> porque son
-/// datos inmutables de transporte (DTO): nadie debe poder modificarlos a mitad de vuelo.
+/// Filters sent by the frontend to the API. Declared as a <c>record</c> because
+/// they are immutable data transfer objects (DTOs).
 /// </summary>
-/// <param name="MediaType">Tipo de medio: <c>movie</c>, <c>series</c> o <c>both</c>.</param>
-/// <param name="UnwatchedOnly">Si es <c>true</c>, solo se devuelven elementos no vistos por el usuario actual.</param>
-/// <param name="LibraryId">GUID opcional de una biblioteca/carpeta para limitar la búsqueda.</param>
-/// <param name="Genres">Nombres de género tal y como los almacena Jellyfin (en inglés por defecto: "Horror", "Comedy"...).</param>
-/// <param name="Candidates">Cuántos pósters se devuelven para animar la ruleta (además del ganador).</param>
+/// <param name="MediaType">Media type: <c>movie</c>, <c>series</c>, or <c>both</c>.</param>
+/// <param name="UnwatchedOnly">If <c>true</c>, only items not yet watched by the current user are returned.</param>
+/// <param name="LibraryId">Optional library/folder GUID to scope the query.</param>
+/// <param name="Genres">Genre names as stored by Jellyfin.</param>
+/// <param name="Candidates">How many posters to return for animating the wheel (in addition to the winner).</param>
+/// <param name="MaxRuntimeMinutes">Optional maximum runtime in minutes.</param>
+/// <param name="MinYear">Optional minimum release year (inclusive).</param>
+/// <param name="MaxYear">Optional maximum release year (inclusive).</param>
+/// <param name="MinCommunityRating">Optional minimum community rating (0-10).</param>
+/// <param name="ExcludeIds">Optional item IDs to exclude for the current session.</param>
 public sealed record RouletteQueryOptions(
     string? MediaType,
     bool? UnwatchedOnly,
     Guid? LibraryId,
     string[]? Genres,
-    int? Candidates);
+    int? Candidates,
+    int? MaxRuntimeMinutes = null,
+    int? MinYear = null,
+    int? MaxYear = null,
+    double? MinCommunityRating = null,
+    Guid[]? ExcludeIds = null);
 
 /// <summary>
-/// Versión ligera y "aplanada" de <c>BaseItemDto</c>.
-/// Devolvemos SOLO lo que necesita la ruleta: menos bytes por la red y un contrato
-/// estable que no se rompe cuando Jellyfin cambia sus DTOs internos.
+/// Lightweight, flattened version of <c>BaseItemDto</c>.
+/// Returns only what the roulette UI needs for a compact payload and stable contract.
 /// </summary>
-/// <param name="Id">Identificador del elemento.</param>
-/// <param name="Name">Título.</param>
-/// <param name="Type">"Movie" o "Series".</param>
-/// <param name="Year">Año de estreno.</param>
-/// <param name="Overview">Sinopsis.</param>
-/// <param name="Genres">Géneros.</param>
-/// <param name="CommunityRating">Puntuación de la comunidad (0-10).</param>
-/// <param name="OfficialRating">Clasificación por edades (PG-13, 18...).</param>
-/// <param name="RunTimeMinutes">Duración en minutos.</param>
-/// <param name="HasPrimaryImage">Indica si tiene póster (para no pintar huecos).</param>
-/// <param name="Played">Si el usuario ya lo vio.</param>
-/// <param name="IsFavorite">Si el usuario lo marcó como favorito.</param>
+/// <param name="Id">Item identifier.</param>
+/// <param name="Name">Title.</param>
+/// <param name="Type">"Movie" or "Series".</param>
+/// <param name="Year">Release year.</param>
+/// <param name="Overview">Synopsis.</param>
+/// <param name="Genres">Genres.</param>
+/// <param name="CommunityRating">Community rating (0-10).</param>
+/// <param name="OfficialRating">Parental/content rating (PG-13, R...).</param>
+/// <param name="RunTimeMinutes">Runtime in minutes.</param>
+/// <param name="HasPrimaryImage">Whether the item has a primary poster image.</param>
+/// <param name="Played">Whether the current user has watched it.</param>
+/// <param name="IsFavorite">Whether the current user marked it as a favorite.</param>
 public sealed record RouletteItemDto(
     Guid Id,
     string Name,
@@ -48,12 +57,12 @@ public sealed record RouletteItemDto(
     bool IsFavorite);
 
 /// <summary>
-/// Un género disponible en la biblioteca, con recuento para poder ordenar/limitar la lista.
+/// An available genre in the library, with item counts for sorting/limiting.
 /// </summary>
-/// <param name="Name">Nombre interno (el que hay que enviar de vuelta en el filtro).</param>
-/// <param name="MovieCount">Películas con ese género.</param>
-/// <param name="SeriesCount">Series con ese género.</param>
-/// <param name="TotalCount">Total de elementos.</param>
+/// <param name="Name">Internal genre name (to send back in the filter).</param>
+/// <param name="MovieCount">Number of movies with this genre.</param>
+/// <param name="SeriesCount">Number of series with this genre.</param>
+/// <param name="TotalCount">Total matching items.</param>
 public sealed record GenreOptionDto(
     string Name,
     int MovieCount,
@@ -61,23 +70,23 @@ public sealed record GenreOptionDto(
     int TotalCount);
 
 /// <summary>
-/// Una biblioteca visible para el usuario (para el desplegable "Biblioteca").
+/// A library visible to the user (for the "Library" dropdown).
 /// </summary>
-/// <param name="Id">GUID de la vista/biblioteca.</param>
-/// <param name="Name">Nombre visible.</param>
-/// <param name="CollectionType">Tipo: movies, tvshows, mixed...</param>
+/// <param name="Id">View/library GUID.</param>
+/// <param name="Name">Display name.</param>
+/// <param name="CollectionType">Collection type: movies, tvshows, mixed...</param>
 public sealed record LibraryOptionDto(
     Guid Id,
     string Name,
     string? CollectionType);
 
 /// <summary>
-/// Respuesta completa de <c>GET /JellyRoulette/Spin</c>.
+/// Full response from <c>GET /JellyRoulette/Spin</c>.
 /// </summary>
-/// <param name="Winner">El elemento elegido al azar. <c>null</c> si no hay coincidencias.</param>
-/// <param name="Candidates">Pósters de relleno para la animación (puede incluir al ganador).</param>
-/// <param name="TotalMatches">Cuántos elementos cumplen los filtros (se muestra en la interfaz).</param>
-/// <param name="Filters">Eco de los filtros aplicados, útil para depurar desde la consola del navegador.</param>
+/// <param name="Winner">The randomly chosen item, or <c>null</c> if there are no matches.</param>
+/// <param name="Candidates">Filler posters for the animation (excluding the winner).</param>
+/// <param name="TotalMatches">How many items match the active filters.</param>
+/// <param name="Filters">Echo of the normalized filters applied by the server.</param>
 public sealed record SpinResultDto(
     RouletteItemDto? Winner,
     IReadOnlyList<RouletteItemDto> Candidates,
@@ -85,16 +94,26 @@ public sealed record SpinResultDto(
     RouletteFiltersDto Filters);
 
 /// <summary>
-/// Eco normalizado de los filtros realmente aplicados por el servidor.
+/// Normalized echo of the filters actually applied by the server.
 /// </summary>
-/// <param name="MediaType">Tipo de medio resuelto.</param>
-/// <param name="UnwatchedOnly">Si se filtraron los ya vistos.</param>
-/// <param name="Genres">Géneros aplicados.</param>
-/// <param name="LibraryId">Biblioteca aplicada.</param>
-/// <param name="IncludeItemTypes">Tipos de elemento consultados.</param>
+/// <param name="MediaType">Resolved media type.</param>
+/// <param name="UnwatchedOnly">Whether watched items were filtered out.</param>
+/// <param name="Genres">Applied genres.</param>
+/// <param name="LibraryId">Applied library ID.</param>
+/// <param name="IncludeItemTypes">Queried item types.</param>
+/// <param name="MaxRuntimeMinutes">Applied maximum runtime in minutes.</param>
+/// <param name="MinYear">Applied minimum release year.</param>
+/// <param name="MaxYear">Applied maximum release year.</param>
+/// <param name="MinCommunityRating">Applied minimum community rating.</param>
+/// <param name="ExcludeIds">Applied excluded item IDs.</param>
 public sealed record RouletteFiltersDto(
     string MediaType,
     bool UnwatchedOnly,
     string[] Genres,
     Guid? LibraryId,
-    string[] IncludeItemTypes);
+    string[] IncludeItemTypes,
+    int? MaxRuntimeMinutes = null,
+    int? MinYear = null,
+    int? MaxYear = null,
+    double? MinCommunityRating = null,
+    Guid[]? ExcludeIds = null);

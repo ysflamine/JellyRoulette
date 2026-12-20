@@ -509,6 +509,19 @@ button.jr-mui-button {
     outline-offset: 1px;
 }
 
+.jr-extra-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    flex-wrap: wrap;
+}
+
+.jr-select-compact {
+    font-size: .78rem;
+    padding: .38em 1.9em .38em .65em;
+    max-width: 11.5rem;
+}
+
 /* ------------------------------------------------------------------ */
 /* 5. Escenario de la ruleta (3D)                                      */
 /* ------------------------------------------------------------------ */
@@ -916,6 +929,16 @@ button.jr-mui-button {
 .jr-btn-primary:hover {
     background: var(--jr-accent);
     filter: brightness(1.09);
+}
+
+.jr-btn-exclude {
+    border-color: var(--jr-divider);
+    color: var(--jr-text-dim);
+}
+
+.jr-btn-exclude:hover {
+    color: var(--jr-text);
+    border-color: var(--jr-accent-line);
 }
 
 /* ------------------------------------------------------------------ */

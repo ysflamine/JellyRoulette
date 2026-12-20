@@ -9,21 +9,18 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.JellyRoulette.Controllers;
 
 /// <summary>
-/// API REST del plugin. Jellyfin descubre automáticamente cualquier clase pública que
-/// herede de <see cref="ControllerBase"/> dentro del ensamblado del plugin
-/// (el servidor llama a <c>mvcBuilder.AddApplicationPart(pluginAssembly)</c>), así que
-/// no hay que registrar nada a mano: al reiniciar, estas rutas ya existen.
+/// REST API for the plugin. Jellyfin automatically discovers any public class
+/// inheriting from <see cref="ControllerBase"/> inside the plugin assembly.
 /// </summary>
 /// <remarks>
-/// Rutas expuestas:
+/// Exposed routes:
 /// <list type="bullet">
-///   <item><description><c>GET /JellyRoulette/Genres</c> → géneros disponibles con recuentos.</description></item>
-///   <item><description><c>GET /JellyRoulette/Libraries</c> → bibliotecas para el desplegable.</description></item>
-///   <item><description><c>GET /JellyRoulette/Spin</c> → elige un elemento al azar y devuelve pósters para la animación.</description></item>
+///   <item><description><c>GET /JellyRoulette/Genres</c> → available genres with counts.</description></item>
+///   <item><description><c>GET /JellyRoulette/Libraries</c> → libraries for the dropdown.</description></item>
+///   <item><description><c>GET /JellyRoulette/Spin</c> → picks a random item and returns posters for the animation.</description></item>
+///   <item><description><c>GET /JellyRoulette/Info</c> → plugin version and UI defaults.</description></item>
 /// </list>
-/// Todas exigen sesión iniciada (<c>[Authorize]</c>): el token viaja en la cabecera
-/// <c>X-Emby-Token</c> o <c>Authorization: MediaBrowser Token="..."</c>, que es justo lo
-/// que hace el <c>ApiClient</c> de la web de Jellyfin.
+/// All routes require an authenticated session (<c>[Authorize]</c>).
 /// </remarks>
 [ApiController]
 [Route("JellyRoulette")]
@@ -37,8 +34,8 @@ public class RandomMediaController : ControllerBase
     /// <summary>
     /// Initializes a new instance of the <see cref="RandomMediaController"/> class.
     /// </summary>
-    /// <param name="randomMedia">Motor de selección aleatoria.</param>
-    /// <param name="logger">Registro del servidor.</param>
+    /// <param name="randomMedia">Random selection engine.</param>
+    /// <param name="logger">Server logger.</param>
     public RandomMediaController(IRandomMediaService randomMedia, ILogger<RandomMediaController> logger)
     {
         _randomMedia = randomMedia;
@@ -46,14 +43,14 @@ public class RandomMediaController : ControllerBase
     }
 
     /// <summary>
-    /// Obtiene los géneros presentes en la biblioteca, ordenados por número de elementos.
+    /// Gets the genres present in the library, ordered by item count.
     /// </summary>
-    /// <param name="mediaType">Opcional: "movie", "series" o "both".</param>
-    /// <param name="libraryId">Opcional: GUID de la biblioteca.</param>
-    /// <param name="limit">Máximo de géneros (por defecto los que diga la configuración del plugin).</param>
-    /// <returns>Lista de <see cref="GenreOptionDto"/>.</returns>
-    /// <response code="200">Géneros devueltos.</response>
-    /// <response code="401">Sin sesión válida.</response>
+    /// <param name="mediaType">Optional: "movie", "series", or "both".</param>
+    /// <param name="libraryId">Optional: library GUID.</param>
+    /// <param name="limit">Maximum number of genres (defaults to the plugin configuration).</param>
+    /// <returns>List of <see cref="GenreOptionDto"/>.</returns>
+    /// <response code="200">Genres returned.</response>
+    /// <response code="401">No valid session.</response>
     [HttpGet("Genres")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -65,13 +62,11 @@ public class RandomMediaController : ControllerBase
         var user = ResolveCurrentUser();
         if (user is null)
         {
-            return Unauthorized("No se pudo determinar el usuario de Jellyfin para esta petición.");
+            return Unauthorized("Could not determine the Jellyfin user for this request.");
         }
 
         var max = limit ?? Plugin.Instance?.Configuration.MaxGenreChips ?? 40;
 
-        // GetGenres toca la base de datos de forma síncrona: lo sacamos del hilo de la
-        // petición para no bloquear el servidor con bibliotecas grandes.
         var genres = await Task.Run(() => _randomMedia.GetGenres(user, mediaType, libraryId, max), HttpContext.RequestAborted)
             .ConfigureAwait(false);
 
@@ -79,11 +74,11 @@ public class RandomMediaController : ControllerBase
     }
 
     /// <summary>
-    /// Obtiene las bibliotecas accesibles para el usuario actual (para limitar la ruleta a una de ellas).
+    /// Gets the libraries accessible to the current user.
     /// </summary>
-    /// <returns>Lista de <see cref="LibraryOptionDto"/>.</returns>
-    /// <response code="200">Bibliotecas devueltas.</response>
-    /// <response code="401">Sin sesión válida.</response>
+    /// <returns>List of <see cref="LibraryOptionDto"/>.</returns>
+    /// <response code="200">Libraries returned.</response>
+    /// <response code="401">No valid session.</response>
     [HttpGet("Libraries")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -92,7 +87,7 @@ public class RandomMediaController : ControllerBase
         var user = ResolveCurrentUser();
         if (user is null)
         {
-            return Unauthorized("No se pudo determinar el usuario de Jellyfin para esta petición.");
+            return Unauthorized("Could not determine the Jellyfin user for this request.");
         }
 
         var libraries = await Task.Run(() => _randomMedia.GetLibraries(user), HttpContext.RequestAborted)
@@ -102,21 +97,23 @@ public class RandomMediaController : ControllerBase
     }
 
     /// <summary>
-    /// "Gira la ruleta": devuelve un elemento elegido al azar entre los que cumplen los
-    /// filtros, junto con un conjunto de pósters para alimentar la animación.
+    /// Spins the roulette: returns a randomly chosen item matching the filters
+    /// along with a set of candidate posters for the animation.
     /// </summary>
-    /// <param name="mediaType">"movie" (solo películas), "series" (solo series) o "both" (ambos).</param>
-    /// <param name="unwatchedOnly"><c>true</c> para descartar lo ya visto por el usuario actual.</param>
-    /// <param name="libraryId">GUID opcional de la biblioteca a consultar.</param>
-    /// <param name="genres">
-    /// Géneros separados por coma. Deben enviarse con el nombre interno de Jellyfin
-    /// (el que devuelve <c>/JellyRoulette/Genres</c>); varios géneros se combinan con OR.
-    /// </param>
-    /// <param name="candidates">Cuántos pósters devolver para la animación (1-60).</param>
-    /// <returns>Un <see cref="SpinResultDto"/>.</returns>
-    /// <response code="200">Tirada realizada (el ganador puede ser <c>null</c> si no hay coincidencias).</response>
-    /// <response code="400">Parámetros inválidos (por ejemplo, biblioteca inexistente).</response>
-    /// <response code="401">Sin sesión válida.</response>
+    /// <param name="mediaType">"movie", "series", or "both".</param>
+    /// <param name="unwatchedOnly"><c>true</c> to exclude items already watched by the current user.</param>
+    /// <param name="libraryId">Optional library GUID to scope the query.</param>
+    /// <param name="genres">Comma-separated internal genre names (combined with OR).</param>
+    /// <param name="candidates">How many posters to return for the animation (1-60).</param>
+    /// <param name="maxRuntimeMinutes">Optional maximum runtime in minutes.</param>
+    /// <param name="minYear">Optional minimum release year (inclusive).</param>
+    /// <param name="maxYear">Optional maximum release year (inclusive).</param>
+    /// <param name="minRating">Optional minimum community rating (0-10).</param>
+    /// <param name="excludeIds">Optional comma-separated item GUIDs to exclude for the session.</param>
+    /// <returns>A <see cref="SpinResultDto"/>.</returns>
+    /// <response code="200">Spin completed (winner may be <c>null</c> if there are no matches).</response>
+    /// <response code="400">Invalid parameters (e.g., unknown library).</response>
+    /// <response code="401">No valid session.</response>
     [HttpGet("Spin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -126,20 +123,42 @@ public class RandomMediaController : ControllerBase
         [FromQuery] bool? unwatchedOnly = null,
         [FromQuery] Guid? libraryId = null,
         [FromQuery] string? genres = null,
-        [FromQuery] int? candidates = null)
+        [FromQuery] int? candidates = null,
+        [FromQuery] int? maxRuntimeMinutes = null,
+        [FromQuery] int? minYear = null,
+        [FromQuery] int? maxYear = null,
+        [FromQuery] double? minRating = null,
+        [FromQuery] string? excludeIds = null)
     {
         var user = ResolveCurrentUser();
         if (user is null)
         {
-            return Unauthorized("No se pudo determinar el usuario de Jellyfin para esta petición.");
+            return Unauthorized("Could not determine the Jellyfin user for this request.");
         }
 
-        // "Horror,Comedy" → ["Horror", "Comedy"]. Se limpia y se descarta lo vacío.
         var genreList = string.IsNullOrWhiteSpace(genres)
             ? []
             : genres.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        var options = new RouletteQueryOptions(mediaType, unwatchedOnly, libraryId, genreList, candidates);
+        var excludedList = string.IsNullOrWhiteSpace(excludeIds)
+            ? []
+            : excludeIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => Guid.TryParse(s, out var g) ? g : Guid.Empty)
+                .Where(g => g != Guid.Empty)
+                .Distinct()
+                .ToArray();
+
+        var options = new RouletteQueryOptions(
+            mediaType,
+            unwatchedOnly,
+            libraryId,
+            genreList,
+            candidates,
+            maxRuntimeMinutes,
+            minYear,
+            maxYear,
+            minRating,
+            excludedList);
 
         try
         {
@@ -148,14 +167,11 @@ public class RandomMediaController : ControllerBase
 
             if (result.Winner is null)
             {
-                // No es un error del servidor: simplemente no hay nada que cumpla los filtros.
-                // Devolvemos 200 con winner = null y totalMatches = 0 para que el frontend
-                // pueda explicar "prueba con otros filtros" en lugar de mostrar un fallo.
                 return Ok(result);
             }
 
             _logger.LogDebug(
-                "JellyRoulette: ganador {Name} ({Type}) entre {Total} coincidencias para {User}",
+                "JellyRoulette: winner {Name} ({Type}) from {Total} matches for {User}",
                 result.Winner.Name,
                 result.Winner.Type,
                 result.TotalMatches,
@@ -170,14 +186,9 @@ public class RandomMediaController : ControllerBase
     }
 
     /// <summary>
-    /// Estado del plugin: versión y ajustes que afectan a la interfaz inyectada.
+    /// Plugin status: version and settings affecting the injected UI.
     /// </summary>
-    /// <remarks>
-    /// El <c>loader.js</c> consulta este endpoint al arrancar para saber si debe
-    /// mostrar el botón flotante y con qué valores por defecto debe abrir la ruleta.
-    /// Así, lo que configures en el panel se refleja en la web sin recompilar nada.
-    /// </remarks>
-    /// <returns>Versión, ajustes de interfaz y valores por defecto de los filtros.</returns>
+    /// <returns>Version, UI settings, and default filter values.</returns>
     [HttpGet("Info")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult<object> GetInfo()
@@ -205,11 +216,6 @@ public class RandomMediaController : ControllerBase
         });
     }
 
-    /// <summary>
-    /// Resuelve el usuario de la petición: primero mira el parámetro <c>userId</c>
-    /// (por compatibilidad con clientes que lo pasan explícitamente) y, si no viene,
-    /// lo deduce del token.
-    /// </summary>
     private User? ResolveCurrentUser()
         => _randomMedia.ResolveUser(null, HttpContext);
 }

@@ -8,31 +8,29 @@ using MediaBrowser.Model.Serialization;
 namespace Jellyfin.Plugin.JellyRoulette;
 
 /// <summary>
-/// Clase principal del plugin. Jellyfin la descubre automáticamente al arrancar:
-/// busca en la carpeta <c>plugins/</c> cualquier ensamblado que contenga una clase
-/// pública que herede de <see cref="BasePlugin{TConfigurationType}"/>.
+/// Main plugin class. Jellyfin discovers it automatically on startup by scanning
+/// <c>plugins/</c> for any public class inheriting from <see cref="BasePlugin{TConfigurationType}"/>.
 /// </summary>
 /// <remarks>
-/// Se implementan dos interfaces:
+/// Implements two interfaces:
 /// <list type="bullet">
-///   <item><description><see cref="BasePlugin{T}"/> → le da al plugin su nombre, GUID, versión y una configuración persistente en XML.</description></item>
-///   <item><description><see cref="IHasWebPages"/> → registra páginas HTML embebidas. Es la ÚNICA vía oficial que queda en Jellyfin 10.10+ para
-///   servir HTML de un plugin (el viejo atributo <c>[WebEntryPoint]</c> ya no existe).</description></item>
+///   <item><description><see cref="BasePlugin{T}"/> → provides name, GUID, version, and XML-persisted configuration.</description></item>
+///   <item><description><see cref="IHasWebPages"/> → registers embedded HTML pages for Jellyfin 10.10+.</description></item>
 /// </list>
 /// </remarks>
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     /// <summary>
-    /// Nombre del recurso embebido con la página de ajustes del panel de administración.
-    /// Ruta lógica = RootNamespace + carpeta + archivo.
+    /// Embedded resource name for the admin dashboard settings page.
+    /// Logical path = RootNamespace + folder + file.
     /// </summary>
     internal const string ConfigPageResource = "Jellyfin.Plugin.JellyRoulette.Configuration.configPage.html";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Plugin"/> class.
     /// </summary>
-    /// <param name="applicationPaths">Rutas de datos/config del servidor (inyectado por el contenedor DI de Jellyfin).</param>
-    /// <param name="xmlSerializer">Serializador que usa Jellyfin para guardar la configuración en <c>configurations/*.xml</c>.</param>
+    /// <param name="applicationPaths">Server data/config paths (injected by Jellyfin DI).</param>
+    /// <param name="xmlSerializer">Serializer used by Jellyfin to store configuration in <c>configurations/*.xml</c>.</param>
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
     {
@@ -40,8 +38,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     }
 
     /// <summary>
-    /// Gets the instance singleton. Se usa desde el middleware y los controladores
-    /// cuando no resulta cómodo inyectar el plugin por constructor.
+    /// Gets the singleton instance, used from middleware and controllers where
+    /// constructor injection is not convenient.
     /// </summary>
     public static Plugin? Instance { get; private set; }
 
@@ -53,10 +51,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     /// <inheritdoc />
     public override string Description =>
-        "Ruleta aleatoria de películas y series integrada en la interfaz web de Jellyfin.";
+        "Random movie and series roulette integrated into the Jellyfin web interface.";
 
     /// <summary>
-    /// Gets the versión del ensamblado, expuesta en la página de ajustes para depurar.
+    /// Gets the assembly version string, exposed on the settings page for diagnostics.
     /// </summary>
     public static string VersionString =>
         typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";

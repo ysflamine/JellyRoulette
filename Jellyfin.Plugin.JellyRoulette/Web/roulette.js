@@ -1,5 +1,5 @@
 /* =========================================================================
-   JellyRoulette — roulette.js (interfaz completa)
+   JellyRoulette — roulette.js (full UI)
    ========================================================================= */
 (function () {
     'use strict';
@@ -12,8 +12,68 @@
     var LOG = '[JellyRoulette]';
 
     // ==========================================
-    // SISTEMA DE TRADUCCIÓN (I18N — encapsulado en el IIFE)
+    // I18N SYSTEM (encapsulated inside the IIFE)
     // ==========================================
+    var FALLBACK_EN = {
+        title_a: 'Jelly',
+        title_b: 'Roulette',
+        close: 'Close',
+        filter_genre: 'Genre',
+        genre_all: 'All',
+        filter_type: 'Type',
+        type_movie: 'Movies',
+        type_series: 'Series',
+        type_both: 'Both',
+        filter_status: 'Status',
+        filter_unwatched: 'Unwatched only',
+        filter_library: 'Library',
+        library_all: 'All libraries',
+        filter_runtime: 'Max runtime',
+        runtime_any: 'Any runtime',
+        runtime_90: '≤ 90 min',
+        runtime_120: '≤ 120 min',
+        runtime_150: '≤ 150 min',
+        filter_decade: 'Era',
+        decade_any: 'Any year',
+        decade_2020s: '2020s',
+        decade_2010s: '2010s',
+        decade_2000s: '2000s',
+        decade_1990s: '1990s',
+        decade_classic: 'Classic (< 1990)',
+        filter_rating: 'Min rating',
+        rating_any: 'Any rating',
+        rating_6: '★ 6+',
+        rating_7: '★ 7+',
+        rating_8: '★ 8+',
+        spin_button: 'Spin!',
+        spinning: 'Spinning…',
+        shuffling: 'Shuffling your library…',
+        matches_1: '1 title matches your filters',
+        matches_n: '{n} titles match your filters',
+        winner_kicker: 'The roulette has decided',
+        winner_movie: 'Movie',
+        winner_series: 'Series',
+        view_details: 'View details',
+        play: 'Play',
+        spin_again: 'Spin again',
+        exclude_respin: 'Exclude & re-spin',
+        no_results: 'Nothing here…',
+        empty_text: 'No title in your library matches these filters. Try removing genres, changing the media type, or disabling "Unwatched only".',
+        all_excluded_title: 'All matching titles excluded',
+        all_excluded_text: 'You have excluded every title matching these filters for this session. Reset excluded titles or adjust your filters.',
+        reset_excluded: 'Reset excluded titles',
+        error_title: "It didn't spin",
+        error_text: "We couldn't query the library. Check that the plugin is active and try again.",
+        unauthorized_text: 'It seems your session has expired. Reload the Jellyfin page and try again.',
+        loading_genres: 'Loading genres…',
+        no_genres: 'No genres found. Are there any movie or series libraries scanned?',
+        hint: 'Shortcut: Ctrl + Shift + J',
+        minutes: 'min',
+        seen: 'Seen',
+        favorite: 'Favorite',
+        retry: 'Retry'
+    };
+
     var i18nDict = {};
     var currentLang = 'en';
 
@@ -41,19 +101,19 @@
             }
         } catch (e) {
             if (window.console && console.warn) {
-                console.warn(LOG, 'Fallo al cargar traducciones, usando claves por defecto.', e);
+                console.warn(LOG, 'Failed to load translations, falling back to English defaults.', e);
             }
         }
     }
 
     function t(key) {
-        return i18nDict[key] || key;
+        return i18nDict[key] || FALLBACK_EN[key] || key;
     }
 
     initI18n();
 
     /* ==================================================================
-       1. Textos y utilidades (Ahora usan getters para evaluar t() en tiempo real)
+       1. UI strings and utilities (getters evaluate t() dynamically)
        ================================================================== */
     var STR = {
         get titleA() { return t('title_a'); },
@@ -69,6 +129,23 @@
         get watchedOnly() { return t('filter_unwatched'); },
         get library() { return t('filter_library'); },
         get libraryAll() { return t('library_all'); },
+        get filterRuntime() { return t('filter_runtime'); },
+        get runtimeAny() { return t('runtime_any'); },
+        get runtime90() { return t('runtime_90'); },
+        get runtime120() { return t('runtime_120'); },
+        get runtime150() { return t('runtime_150'); },
+        get filterDecade() { return t('filter_decade'); },
+        get decadeAny() { return t('decade_any'); },
+        get decade2020s() { return t('decade_2020s'); },
+        get decade2010s() { return t('decade_2010s'); },
+        get decade2000s() { return t('decade_2000s'); },
+        get decade1990s() { return t('decade_1990s'); },
+        get decadeClassic() { return t('decade_classic'); },
+        get filterRating() { return t('filter_rating'); },
+        get ratingAny() { return t('rating_any'); },
+        get rating6() { return t('rating_6'); },
+        get rating7() { return t('rating_7'); },
+        get rating8() { return t('rating_8'); },
         get spin() { return t('spin_button'); },
         get spinning() { return t('spinning'); },
         get shuffling() { return t('shuffling'); },
@@ -82,8 +159,12 @@
         get openItem() { return t('view_details'); },
         get playItem() { return t('play'); },
         get spinAgain() { return t('spin_again'); },
+        get excludeRespin() { return t('exclude_respin'); },
         get emptyTitle() { return t('no_results'); },
         get emptyText() { return t('empty_text'); },
+        get allExcludedTitle() { return t('all_excluded_title'); },
+        get allExcludedText() { return t('all_excluded_text'); },
+        get resetExcluded() { return t('reset_excluded'); },
         get errorTitle() { return t('error_title'); },
         get errorText() { return t('error_text'); },
         get unauthorizedText() { return t('unauthorized_text'); },
@@ -92,7 +173,7 @@
         get hint() { return t('hint'); },
         get minutes() { return t('minutes'); },
         get seen() { return t('seen'); },
-        get retry() { return t('retry'); },        
+        get retry() { return t('retry'); },
         get favorite() { return t('favorite'); }
     };
 
@@ -221,6 +302,7 @@
         play: svg('<path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14z"/>'),
         info: svg('<path d="M11 9h2V7h-2zm1 12a10 10 0 1 1 0-20 10 10 0 0 1 0 20zm-1-6h2v-6h-2z"/>'),
         refresh: svg('<path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6a5.94 5.94 0 0 1 4.22 1.78L13 11h7V4z"/>'),
+        exclude: svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-5 9h10v2H7v-2z"/>'),
         sad: svg('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-3.5 7A1.5 1.5 0 1 1 7 10.5 1.5 1.5 0 0 1 8.5 9zm7 0A1.5 1.5 0 1 1 14 10.5 1.5 1.5 0 0 1 15.5 9zM7.9 16.2a5.4 5.4 0 0 1 8.2 0l-1.3 1.2a3.6 3.6 0 0 0-5.6 0z"/>')
     };
 
@@ -399,14 +481,41 @@
        ================================================================== */
     var state = {
         built: false, open: false, mediaType: 'both', unwatchedOnly: false, genres: [], libraryId: '',
+        maxRuntimeMinutes: '', decade: '', minRating: '', excludedIds: [],
         genreList: [], libraries: [], pool: [], winner: null, winnerIndex: 0, total: 0,
         phase: 'idle', theta: 0, velocity: 0, lastFrame: 0, frontIndex: -1,
         spinDuration: 4200, candidates: 28, reducedMotion: false, lastFocus: null, userTouched: false
+    };
+    var DECADE_RANGES = {
+        '2020s': { minYear: 2020, maxYear: 2029 },
+        '2010s': { minYear: 2010, maxYear: 2019 },
+        '2000s': { minYear: 2000, maxYear: 2009 },
+        '1990s': { minYear: 1990, maxYear: 1999 },
+        'classic': { minYear: null, maxYear: 1989 }
     };
     var els = {};
     var ringItems = [];
     var geometry = { n: 12, step: 30, cardW: 130, cardH: 195, radius: 300, scale: 1 };
     var MAX_GENRES = 48;
+
+    function buildFilterSelect(id, ariaLabel, options, onChange) {
+        var select = document.createElement('select');
+        select.id = id;
+        select.className = 'jr-select jr-select-compact';
+        select.setAttribute('aria-label', ariaLabel);
+        options.forEach(function (opt) {
+            var o = document.createElement('option');
+            o.value = opt[0];
+            o.textContent = opt[1];
+            select.appendChild(o);
+        });
+        select.addEventListener('change', function () {
+            state.userTouched = true;
+            onChange(select.value);
+            onFiltersChanged(false);
+        });
+        return select;
+    }
 
     function buildOverlay() {
         if (state.built) return;
@@ -453,9 +562,36 @@
         cb.addEventListener('change', function () { state.userTouched = true; state.unwatchedOnly = cb.checked; onFiltersChanged(true); });
         els.unwatched = cb; rowType.appendChild(watched);
 
-        var libSelect = document.createElement('select'); libSelect.className = 'jr-select'; libSelect.setAttribute('aria-label', STR.library);
+        var libSelect = document.createElement('select'); libSelect.id = 'jr-filter-library'; libSelect.className = 'jr-select'; libSelect.setAttribute('aria-label', STR.library);
         libSelect.addEventListener('change', function () { state.userTouched = true; state.libraryId = libSelect.value || ''; onFiltersChanged(true); });
         els.library = libSelect; rowType.appendChild(libSelect);
+
+        var extraFilters = el('div', 'jr-extra-filters');
+        els.runtime = buildFilterSelect('jr-filter-runtime', STR.filterRuntime, [
+            ['', STR.runtimeAny],
+            ['90', STR.runtime90],
+            ['120', STR.runtime120],
+            ['150', STR.runtime150]
+        ], function (val) { state.maxRuntimeMinutes = val; });
+        els.decade = buildFilterSelect('jr-filter-decade', STR.filterDecade, [
+            ['', STR.decadeAny],
+            ['2020s', STR.decade2020s],
+            ['2010s', STR.decade2010s],
+            ['2000s', STR.decade2000s],
+            ['1990s', STR.decade1990s],
+            ['classic', STR.decadeClassic]
+        ], function (val) { state.decade = val; });
+        els.rating = buildFilterSelect('jr-filter-rating', STR.filterRating, [
+            ['', STR.ratingAny],
+            ['6', STR.rating6],
+            ['7', STR.rating7],
+            ['8', STR.rating8]
+        ], function (val) { state.minRating = val; });
+        extraFilters.appendChild(els.runtime);
+        extraFilters.appendChild(els.decade);
+        extraFilters.appendChild(els.rating);
+        rowType.appendChild(extraFilters);
+
         filters.appendChild(rowGenre); filters.appendChild(rowType);
 
         var stageWrap = el('div', 'jr-stage-wrap'); var stage = el('div', 'jr-stage');
@@ -473,7 +609,7 @@
         spinBtn.appendChild(el('span', null, STR.spin));
         spinBtn.addEventListener('click', function () { spin(); });
         var status = el('div', 'jr-status'); status.setAttribute('aria-live', 'polite');
-        var hint = el('div', 'jr-hint'); hint.innerHTML = STR.hint;
+        var hint = el('div', 'jr-hint'); hint.textContent = STR.hint;
         controls.appendChild(spinBtn); controls.appendChild(status); stageWrap.appendChild(hint);
 
         overlay.appendChild(top); overlay.appendChild(filters); overlay.appendChild(stageWrap); overlay.appendChild(controls);
@@ -665,7 +801,19 @@
     }
     function hideNotice() { els.notice.dataset.show = 'false'; }
     function currentFilters() {
-        return { mediaType: state.mediaType, unwatchedOnly: state.unwatchedOnly ? 'true' : null, libraryId: state.libraryId || null, genres: state.genres.length ? state.genres.join(',') : null, candidates: state.candidates };
+        var decadeRange = state.decade && DECADE_RANGES[state.decade] ? DECADE_RANGES[state.decade] : null;
+        return {
+            mediaType: state.mediaType,
+            unwatchedOnly: state.unwatchedOnly ? 'true' : null,
+            libraryId: state.libraryId || null,
+            genres: state.genres.length ? state.genres.join(',') : null,
+            candidates: state.candidates,
+            maxRuntimeMinutes: state.maxRuntimeMinutes || null,
+            minYear: decadeRange && decadeRange.minYear ? decadeRange.minYear : null,
+            maxYear: decadeRange && decadeRange.maxYear ? decadeRange.maxYear : null,
+            minRating: state.minRating || null,
+            excludeIds: state.excludedIds.length ? state.excludedIds.join(',') : null
+        };
     }
 
     function loadFilters() {
@@ -731,7 +879,10 @@
     }
 
     function buildPool(data, discardWinner) {
-        var candidates = (data.candidates || []).filter(function (c) { return !!c; }); shuffle(candidates);
+        var candidates = (data.candidates || []).filter(function (c) {
+            return !!c && state.excludedIds.indexOf(c.id) === -1;
+        });
+        shuffle(candidates);
         if (discardWinner || !data.winner) return candidates;
         var pool = candidates.slice(); var at = pool.length ? Math.floor(Math.random() * pool.length) : 0;
         pool.splice(at, 0, data.winner); state.winnerIndex = at; return pool;
@@ -769,7 +920,15 @@
         state.total = data.totalMatches || 0;
         if (!data.winner) {
             stopSpinVisuals(); setStatus('');
-            showNotice('empty', STR.emptyTitle, STR.emptyText, STR.spin, function () { hideNotice(); spin(); });
+            if (state.excludedIds.length > 0) {
+                showNotice('empty', STR.allExcludedTitle, STR.allExcludedText, STR.resetExcluded, function () {
+                    state.excludedIds = [];
+                    hideNotice();
+                    spin();
+                });
+            } else {
+                showNotice('empty', STR.emptyTitle, STR.emptyText, STR.spin, function () { hideNotice(); spin(); });
+            }
             resetSpinButton(); state.phase = 'idle'; return;
         }
         setStatus(STR.matches(state.total));
@@ -845,7 +1004,16 @@
         openBtn.addEventListener('click', function () { openItem(item.id, false); });
         var againBtn = el('button', 'jr-btn'); againBtn.type = 'button'; againBtn.innerHTML = ICON.refresh; againBtn.appendChild(el('span', null, STR.spinAgain));
         againBtn.addEventListener('click', function () { hideResult(); spin(); });
-        actions.appendChild(playBtn); actions.appendChild(openBtn); actions.appendChild(againBtn);
+        var excludeBtn = el('button', 'jr-btn jr-btn-exclude'); excludeBtn.type = 'button'; excludeBtn.innerHTML = ICON.exclude; excludeBtn.appendChild(el('span', null, STR.excludeRespin));
+        excludeBtn.addEventListener('click', function () {
+            if (item && item.id && state.excludedIds.indexOf(item.id) === -1) {
+                state.excludedIds.push(item.id);
+            }
+            state.pool = state.pool.filter(function (c) { return c && c.id !== item.id; });
+            hideResult();
+            spin();
+        });
+        actions.appendChild(playBtn); actions.appendChild(openBtn); actions.appendChild(againBtn); actions.appendChild(excludeBtn);
         body.appendChild(actions);
         hero.appendChild(poster); hero.appendChild(body);
         els.result.textContent = ''; els.result.appendChild(hero);
@@ -910,5 +1078,5 @@
         setDict: function (d) { i18nDict = d || {}; }
     };
     JR.api = { get: apiGet, serverAddress: serverAddress, posterUrl: posterUrl }; JR.uiLoaded = true;
-    if (window.console && console.info) console.info(LOG, 'interfaz lista. Prueba en consola: JellyRoulette.open()');
+    if (window.console && console.info) console.info(LOG, 'UI ready. Try in console: JellyRoulette.open()');
 })();

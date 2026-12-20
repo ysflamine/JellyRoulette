@@ -481,4 +481,109 @@ public class RandomMediaServiceTests
         Assert.Equal(["Science Fiction", "Thriller"], winner.Genres);
         Assert.True(winner.Overview!.Length <= 600, "La sinopsis debe llegar recortada al móvil.");
     }
+
+    [Fact]
+    public void Spin_WithYearAndRatingFilters_SetsQueryProperties()
+    {
+        var captured = CaptureQueries(new QueryResult<BaseItem>(0, 0, []));
+        StubDtos();
+
+        var result = CreateService().Spin(null, new RouletteQueryOptions(
+            "movie",
+            null,
+            null,
+            null,
+            10,
+            MaxRuntimeMinutes: null,
+            MinYear: 2010,
+            MaxYear: 2019,
+            MinCommunityRating: 7.5));
+
+        var query = captured[0];
+        Assert.Equal(new DateTime(2010, 1, 1, 0, 0, 0, DateTimeKind.Utc), query.MinPremiereDate);
+        Assert.Equal(new DateTime(2019, 12, 31, 23, 59, 59, DateTimeKind.Utc), query.MaxPremiereDate);
+        Assert.Equal(7.5, query.MinCommunityRating);
+        Assert.Equal(2010, result.Filters.MinYear);
+        Assert.Equal(2019, result.Filters.MaxYear);
+        Assert.Equal(7.5, result.Filters.MinCommunityRating);
+    }
+
+    [Fact]
+    public void Spin_WithExcludeIds_SetsExcludeItemIdsOnQuery()
+    {
+        var id1 = Guid.NewGuid();
+        var id2 = Guid.NewGuid();
+        var captured = CaptureQueries(new QueryResult<BaseItem>(0, 0, []));
+        StubDtos();
+
+        var result = CreateService().Spin(null, new RouletteQueryOptions(
+            "movie",
+            null,
+            null,
+            null,
+            10,
+            ExcludeIds: [id1, id2, id1, Guid.Empty]));
+
+        Assert.Equal(2, captured[0].ExcludeItemIds.Length);
+        Assert.Contains(id1, captured[0].ExcludeItemIds);
+        Assert.Contains(id2, captured[0].ExcludeItemIds);
+        Assert.NotNull(result.Filters.ExcludeIds);
+        Assert.Equal(2, result.Filters.ExcludeIds!.Length);
+    }
+
+    [Fact]
+    public void Spin_WithMaxRuntimeMinutes_FiltersItemsByRunTimeTicks()
+    {
+        var shortMovie = NewMovie("Short");
+        shortMovie.RunTimeTicks = TimeSpan.FromMinutes(85).Ticks;
+
+        var longMovie = NewMovie("Long");
+        longMovie.RunTimeTicks = TimeSpan.FromMinutes(140).Ticks;
+
+        var noRuntimeMovie = NewMovie("Unknown");
+        noRuntimeMovie.RunTimeTicks = null;
+
+        CaptureQueries(new QueryResult<BaseItem>(0, 3, [shortMovie, longMovie, noRuntimeMovie]));
+        StubDtos();
+
+        var result = CreateService().Spin(null, new RouletteQueryOptions(
+            "movie",
+            null,
+            null,
+            null,
+            10,
+            MaxRuntimeMinutes: 90));
+
+        Assert.NotNull(result.Winner);
+        Assert.Equal(shortMovie.Id, result.Winner!.Id);
+        Assert.Equal(1, result.TotalMatches);
+        Assert.Empty(result.Candidates);
+        Assert.Equal(90, result.Filters.MaxRuntimeMinutes);
+    }
+
+    [Fact]
+    public void Spin_WithMaxRuntimeMinutes_WhenAllExcludedOrTooLong_ReturnsNullWinner()
+    {
+        var excluded = NewMovie("Excluded Short");
+        excluded.RunTimeTicks = TimeSpan.FromMinutes(80).Ticks;
+
+        var tooLong = NewMovie("Too Long");
+        tooLong.RunTimeTicks = TimeSpan.FromMinutes(150).Ticks;
+
+        CaptureQueries(new QueryResult<BaseItem>(0, 2, [excluded, tooLong]));
+        StubDtos();
+
+        var result = CreateService().Spin(null, new RouletteQueryOptions(
+            "movie",
+            null,
+            null,
+            null,
+            10,
+            MaxRuntimeMinutes: 90,
+            ExcludeIds: [excluded.Id]));
+
+        Assert.Null(result.Winner);
+        Assert.Equal(0, result.TotalMatches);
+        Assert.Empty(result.Candidates);
+    }
 }

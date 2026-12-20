@@ -1,10 +1,10 @@
 using System.Security.Claims;
 using Jellyfin.Data;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.JellyRoulette.Models;
 using MediaBrowser.Controller.Dto;
-using Jellyfin.Database.Implementations.Entities;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Dto;
@@ -16,48 +16,46 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.JellyRoulette.Services;
 
 /// <summary>
-/// Implementación del motor de la ruleta sobre la API interna de Jellyfin.
+/// Implementation of the roulette engine on top of Jellyfin's internal library API.
 /// </summary>
 /// <remarks>
-/// Decisiones de diseño importantes (y por qué):
+/// Key design decisions:
 /// <list type="bullet">
 /// <item><description>
-/// <b>Aleatoriedad real y barata.</b> En vez de cargar toda la biblioteca en memoria,
-/// hacemos una consulta de recuento (<c>Limit = 0</c>, <c>EnableTotalRecordCount = true</c>),
-/// sorteamos un índice <c>startIndex</c> y pedimos una "ventana" pequeña de elementos.
-/// Con eso el ganador es uniforme sobre TODO el conjunto filtrado y la consulta es O(1)
-/// en memoria, aunque tengas 50.000 películas.
+/// <b>True, low-cost randomness.</b> When no runtime filter is active, we run a count-only
+/// query (<c>Limit = 0</c>, <c>EnableTotalRecordCount = true</c>), pick a random
+/// <c>startIndex</c>, and fetch a small window of items. This gives uniform selection
+/// across the entire filtered set in O(1) memory, even for 50,000+ item libraries.
 /// </description></item>
 /// <item><description>
-/// <b>Una sola ventana sirve para dos cosas:</b> de ahí sale el ganador Y los pósters
-/// de relleno para la animación. Cero consultas extra.
+/// <b>Single window for two purposes:</b> both the winner and filler posters for the
+/// wheel animation come from the same window with zero extra queries.
 /// </description></item>
 /// <item><description>
-/// <b>Filtros de usuario.</b> Al pasar el <see cref="User"/> a <see cref="InternalItemsQuery"/>
-/// Jellyfin ya aplica permisos, bibliotecas ocultas y control parental por nosotros.
+/// <b>User filters.</b> Passing <see cref="User"/> to <see cref="InternalItemsQuery"/>
+/// lets Jellyfin enforce permissions, hidden libraries, and parental controls automatically.
 /// </description></item>
 /// <item><description>
-/// <b>Extras fuera.</b> Tráilers, clips y demás material extra también son
-/// <c>BaseItemKind.Movie</c>, así que se excluyen explícitamente con <c>ExcludeItemTypes</c>.
+/// <b>No extras.</b> Trailers, clips, and other extra items are excluded explicitly
+/// via <c>ExcludeItemTypes</c>.
 /// </description></item>
 /// </list>
 /// </remarks>
 public sealed class RandomMediaService : IRandomMediaService
 {
-    /// <summary>Valor de filtro: solo películas.</summary>
+    /// <summary>Filter value: movies only.</summary>
     public const string MediaMovies = "movie";
 
-    /// <summary>Valor de filtro: solo series.</summary>
+    /// <summary>Filter value: series only.</summary>
     public const string MediaSeries = "series";
 
-    /// <summary>Valor de filtro: películas y series.</summary>
+    /// <summary>Filter value: both movies and series.</summary>
     public const string MediaBoth = "both";
 
     /// <summary>
-    /// Tipo de claim con el que Jellyfin marca al usuario autenticado.
-    /// Es el mismo valor que usa <c>Jellyfin.Api.Constants.InternalClaimTypes.UserId</c>,
-    /// pero esa clase vive en el ensamblado del servidor (no se publica en NuGet),
-    /// por eso la redeclaramos aquí.
+    /// Claim type used by Jellyfin to identify the authenticated user.
+    /// Matches <c>Jellyfin.Api.Constants.InternalClaimTypes.UserId</c>, which lives in
+    /// the server assembly rather than public NuGet packages.
     /// </summary>
     private const string UserIdClaimType = "Jellyfin-UserId";
 
@@ -65,7 +63,7 @@ public sealed class RandomMediaService : IRandomMediaService
     private static readonly BaseItemKind[] SeriesOnly = [BaseItemKind.Series];
     private static readonly BaseItemKind[] MoviesAndSeries = [BaseItemKind.Movie, BaseItemKind.Series];
 
-    /// <summary>Material extra que jamás debe salir en la ruleta.</summary>
+    /// <summary>Extra item kinds that should never appear on the roulette.</summary>
     private static readonly BaseItemKind[] Extras =
     [
         BaseItemKind.Trailer,
@@ -80,7 +78,7 @@ public sealed class RandomMediaService : IRandomMediaService
         BaseItemKind.Program
     ];
 
-    /// <summary>Campos que pedimos al generador de DTOs: los justos para pintar la ficha.</summary>
+    /// <summary>Fields requested from the DTO service for rendering the result card.</summary>
     private static readonly ItemFields[] DtoFields =
     [
         ItemFields.Genres,
@@ -97,10 +95,10 @@ public sealed class RandomMediaService : IRandomMediaService
     /// <summary>
     /// Initializes a new instance of the <see cref="RandomMediaService"/> class.
     /// </summary>
-    /// <param name="libraryManager">Acceso a la biblioteca (consultas, vistas, elementos).</param>
-    /// <param name="userManager">Resolución de usuarios por id.</param>
-    /// <param name="dtoService">Convierte <see cref="BaseItem"/> (entidad interna) en <see cref="BaseItemDto"/> (objeto de red).</param>
-    /// <param name="logger">Trazas que acaban en el log de Jellyfin.</param>
+    /// <param name="libraryManager">Library access (queries, views, items).</param>
+    /// <param name="userManager">User resolution by ID.</param>
+    /// <param name="dtoService">Converts <see cref="BaseItem"/> entities into <see cref="BaseItemDto"/> objects.</param>
+    /// <param name="logger">Server logger.</param>
     public RandomMediaService(
         ILibraryManager libraryManager,
         IUserManager userManager,
@@ -133,7 +131,7 @@ public sealed class RandomMediaService : IRandomMediaService
         query.StartIndex = null;
         query.EnableTotalRecordCount = false;
 
-        // ItemCounts hace que Jellyfin rellene cuántas películas/series hay por género.
+        // ItemCounts populates movie/series counts per genre.
         query.DtoOptions = new DtoOptions
         {
             Fields = [ItemFields.ItemCounts],
@@ -144,7 +142,6 @@ public sealed class RandomMediaService : IRandomMediaService
 
         var effectiveLimit = Math.Clamp(limit, 1, 500);
 
-        // GetGenres devuelve tuplas (elemento, recuentos): de ahí sacamos los números.
         return _libraryManager.GetGenres(query)
             .Items
             .Select(tuple => new GenreOptionDto(
@@ -187,28 +184,59 @@ public sealed class RandomMediaService : IRandomMediaService
     /// <inheritdoc />
     public SpinResultDto Spin(User? user, RouletteQueryOptions options)
     {
+        var maxRuntimeMinutes = options.MaxRuntimeMinutes is > 0 ? options.MaxRuntimeMinutes : null;
+        var minYear = options.MinYear is > 0 ? options.MinYear : null;
+        var maxYear = options.MaxYear is > 0 ? options.MaxYear : null;
+        var minCommunityRating = options.MinCommunityRating is > 0 ? options.MinCommunityRating : null;
+        var excludeIds = options.ExcludeIds?
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToArray() ?? [];
+
         var baseQuery = BuildQuery(
             user,
             options.MediaType,
             options.Genres,
             options.LibraryId,
-            options.UnwatchedOnly ?? false);
-
-        // ---- 1) ¿Cuántos elementos cumplen los filtros? (consulta barata, sin cargar filas)
-        var countQuery = CloneForCount(baseQuery);
-        var total = _libraryManager.GetItemsResult(countQuery).TotalRecordCount;
+            options.UnwatchedOnly ?? false,
+            minYear,
+            maxYear,
+            minCommunityRating,
+            excludeIds);
 
         var appliedFilters = new RouletteFiltersDto(
             NormalizeMediaType(options.MediaType),
             options.UnwatchedOnly ?? false,
             options.Genres ?? [],
             options.LibraryId,
-            ResolveItemTypes(options.MediaType).Select(k => k.ToString()).ToArray());
+            ResolveItemTypes(options.MediaType).Select(k => k.ToString()).ToArray(),
+            maxRuntimeMinutes,
+            minYear,
+            maxYear,
+            minCommunityRating,
+            excludeIds.Length > 0 ? excludeIds : null);
+
+        var candidateLimit = Math.Clamp(options.Candidates ?? 24, 1, 60);
+
+        if (maxRuntimeMinutes is not null)
+        {
+            return SpinWithRuntimeFilter(
+                user,
+                baseQuery,
+                appliedFilters,
+                maxRuntimeMinutes.Value,
+                excludeIds,
+                candidateLimit);
+        }
+
+        // ---- 1) Count matching items (lightweight query, no rows fetched)
+        var countQuery = CloneForCount(baseQuery);
+        var total = _libraryManager.GetItemsResult(countQuery).TotalRecordCount;
 
         if (total <= 0)
         {
             _logger.LogInformation(
-                "JellyRoulette: sin coincidencias para {MediaType} genres={Genres} unwatched={Unwatched}",
+                "JellyRoulette: no matches for {MediaType} genres={Genres} unwatched={Unwatched}",
                 appliedFilters.MediaType,
                 string.Join('|', appliedFilters.Genres),
                 appliedFilters.UnwatchedOnly);
@@ -216,8 +244,7 @@ public sealed class RandomMediaService : IRandomMediaService
             return new SpinResultDto(null, [], 0, appliedFilters);
         }
 
-        // ---- 2) Sorteamos el punto de partida y pedimos una ventana de candidatos
-        var candidateLimit = Math.Clamp(options.Candidates ?? 24, 1, 60);
+        // ---- 2) Pick a random starting index and fetch a window of candidates
         var windowSize = Math.Min(candidateLimit, total);
         var startIndex = total <= windowSize ? 0 : Random.Shared.Next(0, total - windowSize + 1);
 
@@ -226,8 +253,8 @@ public sealed class RandomMediaService : IRandomMediaService
 
         var items = new List<BaseItem>(windowItems);
 
-        // Si la ventana quedó corta (puede pasar con colecciones/boxsets colapsados),
-        // la completamos desde el principio de la lista.
+        // If the window came back short (can happen with collapsed boxsets/collections),
+        // top it up from the beginning of the result set.
         if (items.Count < windowSize && total > items.Count)
         {
             var fillSize = Math.Min(windowSize - items.Count, total);
@@ -248,12 +275,67 @@ public sealed class RandomMediaService : IRandomMediaService
             return new SpinResultDto(null, [], total, appliedFilters);
         }
 
-        // ---- 3) El ganador sale de la ventana sorteada: distribución uniforme.
+        // ---- 3) Pick the winner uniformly from the fetched window
         var winnerItem = items[Random.Shared.Next(items.Count)];
+        return BuildSpinResult(user, baseQuery.DtoOptions, items, winnerItem, total, appliedFilters);
+    }
 
-        // Convertimos las entidades internas en DTOs de red (añaden UserData,
-        // ImageTags, recuentos, etc. según lo que pedimos en DtoOptions).
-        var mapped = _dtoService.GetBaseItemDtos(items, baseQuery.DtoOptions, user);
+    private SpinResultDto SpinWithRuntimeFilter(
+        User? user,
+        InternalItemsQuery baseQuery,
+        RouletteFiltersDto appliedFilters,
+        int maxRuntimeMinutes,
+        Guid[] excludeIds,
+        int candidateLimit)
+    {
+        var allQuery = CloneForCount(baseQuery);
+        allQuery.Limit = null;
+        allQuery.StartIndex = null;
+        allQuery.EnableTotalRecordCount = false;
+        allQuery.DtoOptions = baseQuery.DtoOptions;
+        allQuery.OrderBy = [(ItemSortBy.Name, SortOrder.Ascending)];
+
+        var maxTicks = TimeSpan.FromMinutes(maxRuntimeMinutes).Ticks;
+        var excludedSet = excludeIds.Length > 0 ? excludeIds.ToHashSet() : null;
+
+        var matching = _libraryManager.GetItemsResult(allQuery).Items
+            .Where(i => i.RunTimeTicks.HasValue
+                && i.RunTimeTicks.Value > 0
+                && i.RunTimeTicks.Value <= maxTicks
+                && (excludedSet is null || !excludedSet.Contains(i.Id)))
+            .ToList();
+
+        var total = matching.Count;
+        if (total == 0)
+        {
+            return new SpinResultDto(null, [], 0, appliedFilters);
+        }
+
+        var winnerIndex = Random.Shared.Next(total);
+        var winnerItem = matching[winnerIndex];
+
+        var items = new List<BaseItem>(Math.Min(candidateLimit, total)) { winnerItem };
+        if (total > 1 && candidateLimit > 1)
+        {
+            var others = matching
+                .Where((_, idx) => idx != winnerIndex)
+                .OrderBy(_ => Random.Shared.Next())
+                .Take(candidateLimit - 1);
+            items.AddRange(others);
+        }
+
+        return BuildSpinResult(user, baseQuery.DtoOptions, items, winnerItem, total, appliedFilters);
+    }
+
+    private SpinResultDto BuildSpinResult(
+        User? user,
+        DtoOptions dtoOptions,
+        List<BaseItem> items,
+        BaseItem winnerItem,
+        int total,
+        RouletteFiltersDto appliedFilters)
+    {
+        var mapped = _dtoService.GetBaseItemDtos(items, dtoOptions, user);
         var winnerDto = mapped.FirstOrDefault(dto => dto.Id == winnerItem.Id);
 
         if (winnerDto is null)
@@ -271,14 +353,18 @@ public sealed class RandomMediaService : IRandomMediaService
     }
 
     /// <summary>
-    /// Construye la <see cref="InternalItemsQuery"/> con todos los filtros del usuario.
+    /// Builds the <see cref="InternalItemsQuery"/> with all user filters.
     /// </summary>
     private InternalItemsQuery BuildQuery(
         User? user,
         string? mediaType,
         string[]? genres,
         Guid? libraryId,
-        bool unwatchedOnly)
+        bool unwatchedOnly,
+        int? minYear = null,
+        int? maxYear = null,
+        double? minCommunityRating = null,
+        Guid[]? excludeIds = null)
     {
         var query = new InternalItemsQuery(user)
         {
@@ -300,7 +386,7 @@ public sealed class RandomMediaService : IRandomMediaService
 
         if (unwatchedOnly)
         {
-            // IsPlayed solo tiene sentido con un usuario; sin él lo dejamos en null.
+            // IsPlayed only makes sense with a user; without one, leave it null.
             query.IsPlayed = user is null ? null : false;
         }
 
@@ -309,10 +395,30 @@ public sealed class RandomMediaService : IRandomMediaService
             var folder = _libraryManager.GetItemById(libraryId.Value);
             if (folder is null)
             {
-                throw new ArgumentException($"La biblioteca {libraryId} no existe en este servidor.", nameof(libraryId));
+                throw new ArgumentException($"Library {libraryId} does not exist on this server.", nameof(libraryId));
             }
 
             query.Parent = folder;
+        }
+
+        if (minYear is > 0)
+        {
+            query.MinPremiereDate = new DateTime(minYear.Value, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        }
+
+        if (maxYear is > 0)
+        {
+            query.MaxPremiereDate = new DateTime(maxYear.Value, 12, 31, 23, 59, 59, DateTimeKind.Utc);
+        }
+
+        if (minCommunityRating is > 0)
+        {
+            query.MinCommunityRating = minCommunityRating.Value;
+        }
+
+        if (excludeIds is { Length: > 0 })
+        {
+            query.ExcludeItemIds = excludeIds;
         }
 
         query.DtoOptions = new DtoOptions
@@ -327,7 +433,7 @@ public sealed class RandomMediaService : IRandomMediaService
         return query;
     }
 
-    /// <summary>Copia "barata" de la consulta solo para contar (sin paginación ni DTOs).</summary>
+    /// <summary>Lightweight copy of the query for counting only (no pagination or DTOs).</summary>
     private static InternalItemsQuery CloneForCount(InternalItemsQuery source)
     {
         return new InternalItemsQuery(source.User)
@@ -335,12 +441,16 @@ public sealed class RandomMediaService : IRandomMediaService
             Recursive = source.Recursive,
             IncludeItemTypes = source.IncludeItemTypes,
             ExcludeItemTypes = source.ExcludeItemTypes,
+            ExcludeItemIds = source.ExcludeItemIds,
             Genres = source.Genres,
             IsPlayed = source.IsPlayed,
             IsVirtualItem = source.IsVirtualItem,
             CollapseBoxSetItems = source.CollapseBoxSetItems,
             ParentId = source.ParentId,
             ParentType = source.ParentType,
+            MinPremiereDate = source.MinPremiereDate,
+            MaxPremiereDate = source.MaxPremiereDate,
+            MinCommunityRating = source.MinCommunityRating,
             Limit = 0,
             StartIndex = null,
             EnableTotalRecordCount = true,
@@ -348,7 +458,7 @@ public sealed class RandomMediaService : IRandomMediaService
         };
     }
 
-    /// <summary>Copia de la consulta para traer una ventana concreta de elementos.</summary>
+    /// <summary>Copy of the query for fetching a specific window of items.</summary>
     private static InternalItemsQuery CloneForFetch(InternalItemsQuery source, int startIndex, int limit)
     {
         var query = CloneForCount(source);
@@ -357,13 +467,13 @@ public sealed class RandomMediaService : IRandomMediaService
         query.EnableTotalRecordCount = true;
         query.DtoOptions = source.DtoOptions;
 
-        // Orden estable: imprescindible para que StartIndex tenga sentido.
+        // Stable ordering: required for StartIndex to be meaningful.
         query.OrderBy = [(ItemSortBy.Name, SortOrder.Ascending)];
 
         return query;
     }
 
-    /// <summary>Traduce el string del frontend a los tipos de elemento de Jellyfin.</summary>
+    /// <summary>Translates the frontend string to Jellyfin item kinds.</summary>
     private static BaseItemKind[] ResolveItemTypes(string? mediaType)
         => NormalizeMediaType(mediaType) switch
         {
@@ -372,7 +482,7 @@ public sealed class RandomMediaService : IRandomMediaService
             _ => MoviesAndSeries
         };
 
-    /// <summary>Normaliza/valida el parámetro mediaType (tolerante a mayúsculas y errores).</summary>
+    /// <summary>Normalizes/validates the mediaType parameter (case- and alias-tolerant).</summary>
     private static string NormalizeMediaType(string? mediaType)
     {
         if (string.IsNullOrWhiteSpace(mediaType))
@@ -388,7 +498,7 @@ public sealed class RandomMediaService : IRandomMediaService
         };
     }
 
-    /// <summary>Convierte la entidad interna en nuestro DTO plano.</summary>
+    /// <summary>Maps an internal BaseItemDto into our flat DTO.</summary>
     private static RouletteItemDto MapToDto(BaseItemDto dto)
     {
         return new RouletteItemDto(
@@ -408,7 +518,7 @@ public sealed class RandomMediaService : IRandomMediaService
             dto.UserData?.IsFavorite ?? false);
     }
 
-    /// <summary>Ata el texto para no mandar sinopsis kilométricas al móvil.</summary>
+    /// <summary>Truncates long synopses so mobile payloads stay compact.</summary>
     private static string? Truncate(string? value, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -422,9 +532,9 @@ public sealed class RandomMediaService : IRandomMediaService
     }
 
     /// <summary>
-    /// Extrae el id de usuario del token de la petición.
-    /// Equivalente a <c>HttpContext.User.GetUserId()</c> del servidor, reimplementado
-    /// porque esa extensión no forma parte de los paquetes NuGet públicos.
+    /// Extracts the user ID from the request claims.
+    /// Equivalent to the server's <c>HttpContext.User.GetUserId()</c> extension,
+    /// which is not part of public NuGet packages.
     /// </summary>
     private static Guid? GetUserIdFromClaims(ClaimsPrincipal principal)
     {

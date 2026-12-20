@@ -4,45 +4,44 @@ using Jellyfin.Database.Implementations.Entities;
 namespace Jellyfin.Plugin.JellyRoulette.Services;
 
 /// <summary>
-/// Contrato del "motor" del plugin: todo lo que tiene que ver con consultar la
-/// biblioteca y elegir un elemento al azar. Separarlo del controlador es buena
-/// práctica (patrón Servicio): el controlador solo habla HTTP, la lógica vive aquí
-/// y se puede testear de forma aislada.
+/// Contract for the plugin engine: querying the library and picking a random item.
+/// Separating it from the controller keeps HTTP concerns in the controller and
+/// allows isolated unit testing.
 /// </summary>
 public interface IRandomMediaService
 {
     /// <summary>
-    /// Devuelve el <see cref="User"/> correspondiente al id indicado o, si es nulo,
-    /// el usuario autenticado de la petición HTTP actual.
+    /// Returns the <see cref="User"/> for the given ID or, if null,
+    /// the authenticated user from the current HTTP request.
     /// </summary>
-    /// <param name="userId">Id opcional del usuario.</param>
-    /// <param name="httpContext">Contexto HTTP de la petición en curso.</param>
-    /// <returns>El usuario, o <c>null</c> si no se pudo resolver.</returns>
+    /// <param name="userId">Optional user ID.</param>
+    /// <param name="httpContext">Current HTTP request context.</param>
+    /// <returns>The resolved user, or <c>null</c> if unavailable.</returns>
     User? ResolveUser(Guid? userId, Microsoft.AspNetCore.Http.HttpContext httpContext);
 
     /// <summary>
-    /// Lista los géneros presentes en la biblioteca del usuario, con recuentos.
+    /// Lists genres present in the user's library, ordered by item count.
     /// </summary>
-    /// <param name="user">Usuario (aplica sus permisos y bibliotecas visibles).</param>
-    /// <param name="mediaType">Filtro de tipo: "movie", "series" o "both".</param>
-    /// <param name="libraryId">Biblioteca opcional.</param>
-    /// <param name="limit">Máximo de géneros a devolver.</param>
-    /// <returns>Lista de géneros ordenada por número de elementos (desc).</returns>
+    /// <param name="user">User (applies permissions and visible libraries).</param>
+    /// <param name="mediaType">Type filter: "movie", "series", or "both".</param>
+    /// <param name="libraryId">Optional library ID.</param>
+    /// <param name="limit">Maximum number of genres to return.</param>
+    /// <returns>List of genres ordered by item count (descending).</returns>
     IReadOnlyList<GenreOptionDto> GetGenres(User? user, string? mediaType, Guid? libraryId, int limit);
 
     /// <summary>
-    /// Lista las bibliotecas accesibles para el usuario indicado (para el desplegable de biblioteca).
+    /// Lists libraries accessible to the given user (for the library dropdown).
     /// </summary>
-    /// <param name="user">Usuario autenticado cuyos permisos de biblioteca se aplican.</param>
-    /// <returns>Bibliotecas con su id, nombre y tipo de colección.</returns>
+    /// <param name="user">Authenticated user whose library permissions apply.</param>
+    /// <returns>Libraries with their ID, name, and collection type.</returns>
     IReadOnlyList<LibraryOptionDto> GetLibraries(User? user);
 
     /// <summary>
-    /// Ejecuta la "tirada": cuenta cuántos elementos cumplen los filtros, elige uno
-    /// al azar de forma uniforme y devuelve además un puñado de pósters para la animación.
+    /// Executes a spin: counts matching items, picks one uniformly at random,
+    /// and returns a set of candidate posters for the wheel animation.
     /// </summary>
-    /// <param name="user">Usuario actual.</param>
-    /// <param name="options">Filtros solicitados por el frontend.</param>
-    /// <returns>El resultado de la tirada.</returns>
+    /// <param name="user">Current user.</param>
+    /// <param name="options">Filters requested by the frontend.</param>
+    /// <returns>The spin result.</returns>
     SpinResultDto Spin(User? user, RouletteQueryOptions options);
 }

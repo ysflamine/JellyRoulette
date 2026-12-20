@@ -3,30 +3,30 @@ using MediaBrowser.Model.Plugins;
 namespace Jellyfin.Plugin.JellyRoulette.Configuration;
 
 /// <summary>
-/// Cuándo debe mostrarse el botón flotante de la ruleta.
+/// Controls when the floating roulette button is displayed.
 /// </summary>
 public enum FloatingButtonMode
 {
     /// <summary>
-    /// Automático: en pantallas pequeñas o cuando falla la inyección en la cabecera.
+    /// Automatic: shown on small screens or when header injection fails.
     /// </summary>
     Auto = 0,
 
     /// <summary>
-    /// Siempre visible.
+    /// Always visible.
     /// </summary>
     Always = 1,
 
     /// <summary>
-    /// Nunca.
+    /// Never shown.
     /// </summary>
     Never = 2
 }
 
 /// <summary>
-/// Opciones del plugin. Todo lo que pongas aquí se guarda automáticamente en
-/// <c>&lt;datos de Jellyfin&gt;/configurations/JellyRoulette_&lt;guid&gt;.xml</c>
-/// y se edita desde la página de ajustes (Panel → Plugins → JellyRoulette).
+/// Plugin configuration options, persisted automatically to
+/// <c>&lt;Jellyfin data&gt;/configurations/JellyRoulette_&lt;guid&gt;.xml</c>
+/// and editable from the dashboard settings page (Dashboard → Plugins → JellyRoulette).
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
@@ -45,49 +45,38 @@ public class PluginConfiguration : BasePluginConfiguration
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether el plugin inyecta su botón/interfaz
-    /// en la web de Jellyfin. Apágalo si quieres usar solo la API o la página suelta.
+    /// Gets or sets a value indicating whether the plugin injects its button/UI
+    /// into the Jellyfin web client. Disable to use only the REST API.
     /// </summary>
     public bool EnableUiInjection { get; set; }
 
     /// <summary>
-    /// Gets or sets cuándo se muestra el botón flotante (FAB).
+    /// Gets or sets when the floating action button (FAB) is shown.
     /// </summary>
-    /// <remarks>
-    /// <list type="bullet">
-    ///   <item><description><c>Auto</c> (por defecto): en pantallas pequeñas —donde el pulgar llega
-    ///   mejor al FAB que a la cabecera— o cuando no se ha podido colocar el botón en la
-    ///   cabecera (temas muy personalizados). En escritorio con cabecera correcta, no aparece.</description></item>
-    ///   <item><description><c>Always</c>: siempre visible, también en escritorio.</description></item>
-    ///   <item><description><c>Never</c>: nunca; solo el botón de la cabecera/menú.</description></item>
-    /// </list>
-    /// </remarks>
     public FloatingButtonMode FloatingButtonMode { get; set; }
 
     /// <summary>
-    /// Gets or sets el tipo de medio por defecto: <c>movie</c>, <c>series</c> o <c>both</c>.
+    /// Gets or sets the default media type: <c>movie</c>, <c>series</c>, or <c>both</c>.
     /// </summary>
     public string DefaultMediaType { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether el filtro "solo no vistos" viene activado por defecto.
+    /// Gets or sets a value indicating whether the "unwatched only" filter is enabled by default.
     /// </summary>
     public bool DefaultUnwatchedOnly { get; set; }
 
     /// <summary>
-    /// Gets or sets la duración (ms) del giro de la ruleta. La animación del frontal
-    /// la usa como referencia para no durar ni muy poco ni demasiado.
+    /// Gets or sets the wheel spin duration in milliseconds.
     /// </summary>
     public int SpinDurationMs { get; set; }
 
     /// <summary>
-    /// Gets or sets cuántos pósters "candidatos" se descargan para llenar la ruleta.
-    /// Más candidatos = giro más vistoso, pero más datos transferidos.
+    /// Gets or sets how many candidate posters are fetched to populate the wheel.
     /// </summary>
     public int WheelCandidates { get; set; }
 
     /// <summary>
-    /// Gets or sets el máximo de géneros que se muestran como botones (chips).
+    /// Gets or sets the maximum number of genre chips shown in the filter bar.
     /// </summary>
     public int MaxGenreChips { get; set; }
 }

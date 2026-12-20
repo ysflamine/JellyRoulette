@@ -237,7 +237,7 @@
             );
         }
         btn.setAttribute('aria-label', 'JellyRoulette');
-        btn.title = 'JellyRoulette — ¿qué vemos hoy?';
+        btn.title = 'JellyRoulette — What should we watch today?';
         btn.innerHTML = DICE_SVG;
 
         btn.addEventListener('click', function (ev) {
@@ -255,7 +255,7 @@
         fab.type = 'button';
         fab.className = 'jr-fab jr-root';
         fab.id = 'jr-fab';
-        fab.setAttribute('aria-label', 'Abrir JellyRoulette');
+        fab.setAttribute('aria-label', 'Open JellyRoulette');
         fab.title = 'JellyRoulette';
         fab.innerHTML = DICE_SVG;
         fab.addEventListener('click', openRoulette);
@@ -506,7 +506,7 @@
 
         loadConfig();
 
-        log('listo. Atajo: Ctrl/Cmd + Shift + J');
+        log('ready. Shortcut: Ctrl/Cmd + Shift + J');
     }
 
     /**

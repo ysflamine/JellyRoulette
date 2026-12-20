@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Jellyfin.Plugin.JellyRoulette/Jellyfin.Plugin.JellyRoulette.csproj" />
+  <Project Path="tests/JellyRoulette.Tests/JellyRoulette.Tests.csproj" />
 </Solution>
