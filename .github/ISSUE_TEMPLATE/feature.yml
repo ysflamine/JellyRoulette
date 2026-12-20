@@ -1,31 +1,31 @@
-name: 💡 Proponer funcionalidad
-description: Una idea para mejorar el plugin
+name: 💡 Feature request
+description: An idea to improve the plugin
 title: "[Idea]: "
 labels: ["enhancement"]
 body:
   - type: textarea
-    id: problema
+    id: problem
     attributes:
-      label: ¿Qué problema intentas resolver?
-      description: "Describe la situación que te gustaría mejorar, no la solución."
-      placeholder: "Cuando tengo que elegir entre 200 películas, me cuesta decidir..."
+      label: What problem are you trying to solve?
+      description: "Describe the situation you'd like to improve, not the solution."
+      placeholder: "When choosing between 200 movies, it's hard to decide..."
     validations:
       required: true
 
   - type: textarea
     id: idea
     attributes:
-      label: ¿Cómo imaginas que se resolvería?
+      label: How do you envision it being solved?
     validations:
       required: true
 
   - type: dropdown
-    id: alternativa
+    id: alternative
     attributes:
-      label: ¿Usas alguna alternativa ahora?
+      label: Do you use any alternative right now?
       options:
-        - Ninguna
-        - Otro plugin
-        - Herramienta externa
+        - None
+        - Another plugin
+        - External tool
     validations:
       required: false

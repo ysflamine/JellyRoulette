@@ -13,7 +13,7 @@
 >
 > For when the question is not “What should I watch?” but “I don’t know what to watch.”
 
-<p align="center"><img src="docs/ruleta.gif" width="72%" alt="Ruleta girando"></p>
+<p align="center"><img src="docs/ruleta.gif" width="72%" alt="Spinning roulette"></p>
 
 ## Table of contents
 

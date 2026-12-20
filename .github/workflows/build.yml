@@ -20,13 +20,13 @@ env:
 
 jobs:
   # ==========================================================================
-  # 0) SANITY — barato y rápido: inspecciona el árbol antes de compilar nada.
+  # 0) SANITY — fast and cheap: inspects the source tree before building.
   #
-  # Caza la clase de errores que no aparecen hasta que alguien intenta instalar
-  # el plugin: BOM en los archivos, GUID distinto en los cuatro sitios donde debe
-  # coincidir, recursos embebidos que apuntan a un archivo inexistente, manifests
-  # con sintaxis Markdown en la URL o con claves que el servidor no reconoce, y
-  # documentación privada que no debería publicarse.
+  # Catches the class of errors that don't surface until someone tries to
+  # install the plugin: BOM in files, mismatched GUID across the four places
+  # where it must match, embedded resources pointing to a missing file,
+  # manifests with Markdown syntax in URLs or unknown server keys, and private
+  # docs that shouldn't be published.
   # ==========================================================================
   sanity:
     name: 'Sanity'
@@ -34,11 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 'Verificar la integridad del repositorio'
+      - name: 'Verify repository integrity'
         run: python3 .github/scripts/verify.py repo
 
   # ==========================================================================
-  # 1) TESTS — puerta de entrada: si esto falla, no se publica nada
+  # 1) TESTS — quality gate: if this fails, nothing gets published
   # ==========================================================================
   test:
     name: 'Tests'
@@ -46,20 +46,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 'Instalar .NET 10'
+      - name: 'Setup .NET 10'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: 'Tests del backend (xUnit)'
+      - name: 'Backend tests (xUnit)'
         run: dotnet test tests/JellyRoulette.Tests --nologo -v minimal
 
-      - name: 'Instalar Node'
+      - name: 'Setup Node'
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: 'Tests del frontend (jsdom)'
+      - name: 'Frontend tests (jsdom)'
         working-directory: tests/frontend
         run: |
           npm install --no-audit --no-fund
@@ -67,13 +67,13 @@ jobs:
           node test-preview.js
 
   # ==========================================================================
-  # 2) BUILD — una matriz, un .zip por rama de Jellyfin
+  # 2) BUILD — one matrix, one .zip per Jellyfin branch
   #
-  # Jellyfin 12 SOLO acepta paquetes .zip desde un repositorio: en
-  # InstallationManager.PerformPackageInstallation, si el sourceUrl no termina
-  # en ".zip" se registra "Only zip packages are supported" y la instalación se
-  # aborta en silencio. El zip debe llevar la DLL y el meta.json EN SU RAÍZ,
-  # porque el servidor hace ZipFile.ExtractToDirectory sobre plugins/<Nombre>/.
+  # Jellyfin 12 ONLY accepts .zip packages from a repository: in
+  # InstallationManager.PerformPackageInstallation, if sourceUrl doesn't end
+  # in ".zip" it logs "Only zip packages are supported" and aborts silently.
+  # The zip must contain the DLL and meta.json AT ITS ROOT, because the server
+  # runs ZipFile.ExtractToDirectory into plugins/<Name>/.
   # ==========================================================================
   build:
     name: 'Build (${{ matrix.label }})'
@@ -97,12 +97,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 'Instalar .NET'
+      - name: 'Setup .NET'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ matrix.sdk }}
 
-      - name: 'Compilar'
+      - name: 'Build'
         run: >
           dotnet publish ${{ env.PROJECT }}
           -c Release
@@ -111,11 +111,10 @@ jobs:
           --nologo
           /p:GenerateFullPaths=true
 
-      # Las dos variantes producen una DLL con EL MISMO nombre de archivo. Si se
-      # suben sueltas a la release, GitHub las deduplica por nombre y solo
-      # sobrevive una (ese era el fallo del workflow anterior). De ahí el .zip
-      # con nombre propio por variante.
-      - name: 'Empaquetar en .zip (dll + meta.json en la raíz)'
+      # Both variants produce a DLL with THE SAME filename. If uploaded loosely
+      # to the release, GitHub deduplicates them by name and only one survives
+      # (that was the previous workflow's bug). Hence a uniquely named .zip per variant.
+      - name: 'Package .zip (dll + meta.json at root)'
         run: |
           set -euo pipefail
           cd publish
@@ -123,11 +122,11 @@ jobs:
           test -f meta.json
           zip -q ../${{ matrix.zip }} ${{ env.PROJECT }}.dll meta.json
           cd ..
-          echo "Contenido del paquete:"
+          echo "Package contents:"
           unzip -l ${{ matrix.zip }}
           echo "MD5: $(md5sum ${{ matrix.zip }} | awk '{print toupper($1)}')"
 
-      - name: 'Subir artefacto'
+      - name: 'Upload artifact'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.zip }}
@@ -136,11 +135,11 @@ jobs:
           retention-days: 90
 
   # ==========================================================================
-  # 3) RELEASE — solo con tags v*.
+  # 3) RELEASE — only on v* tags.
   #
-  # Genera los manifests con el MD5 REAL de cada zip. El servidor lo compara con
-  # Convert.ToHexString(MD5.HashData(...)) y lanza InvalidDataException si no
-  # coincide, así que el checksum NUNCA debe escribirse a mano.
+  # Generates manifests with the REAL MD5 of each zip. The server compares it
+  # with Convert.ToHexString(MD5.HashData(...)) and throws InvalidDataException
+  # on mismatch, so the checksum must NEVER be written by hand.
   # ==========================================================================
   release:
     name: 'Release'
@@ -154,14 +153,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      # merge-multiple: los dos zips quedan planos en dist/ (tienen nombres distintos)
-      - name: 'Descargar paquetes'
+      # merge-multiple: both zips end up flat in dist/ (they have distinct names)
+      - name: 'Download packages'
         uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: 'Generar los manifests'
+      - name: 'Generate manifests'
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -169,10 +168,10 @@ jobs:
           BASE="https://github.com/${{ github.repository }}/releases/download/${TAG}"
           TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-          make_manifest() {  # $1=salida  $2=zip  $3=targetAbi
+          make_manifest() {  # $1=output  $2=zip  $3=targetAbi
             local out="$1" zip="$2" abi="$3" ver log sum
-            # La versión y el changelog se leen del meta.json que va DENTRO del
-            # zip: así el manifest y el meta.json no pueden desincronizarse.
+            # Version and changelog are read from meta.json INSIDE the zip:
+            # this guarantees manifest and meta.json cannot drift out of sync.
             ver="$(unzip -p "dist/${zip}" meta.json | jq -r '.version')"
             log="$(unzip -p "dist/${zip}" meta.json | jq -r '.changelog')"
             sum="$(md5sum "dist/${zip}" | awk '{print toupper($1)}')"
@@ -188,8 +187,8 @@ jobs:
               --arg ts    "$TS" \
               --arg log   "$log" \
               --arg img   "https://raw.githubusercontent.com/${{ github.repository }}/main/docs/logo.svg" \
-              --arg desc  "Ruleta 3D de pósters integrada en la cabecera de Jellyfin: elige género, tipo de medio, biblioteca y si solo quieres títulos no vistos, y deja que el azar decida qué ver." \
-              --arg over  "Ruleta aleatoria de películas y series para la interfaz web de Jellyfin" \
+              --arg desc  "3D poster roulette built into the Jellyfin header: choose genre, media type, library, and unwatched-only filter, and let chance pick what to watch." \
+              --arg over  "Random movie and series roulette for the Jellyfin web interface" \
               '[{
                  guid:        $guid,
                  name:        $name,
@@ -211,15 +210,15 @@ jobs:
             echo "--- $out ---"; cat "$out"
           }
 
-          # Un manifest POR RAMA de Jellyfin. No se pueden mezclar en el mismo
-          # archivo: el filtro del servidor es `targetAbi <= versionServidor`
-          # (es un mínimo, no una coincidencia exacta). Un servidor 12.x vería
-          # también la entrada 10.11 y, al tener ambas la misma versión, podría
-          # instalar la DLL de .NET 9, que no carga en .NET 10.
+          # One manifest PER Jellyfin branch. They cannot be mixed in the same
+          # file: the server filter is `targetAbi <= serverVersion` (a minimum,
+          # not an exact match). A 12.x server would also see the 10.11 entry
+          # and, having the same version, could install the .NET 9 DLL, which
+          # fails to load on .NET 10.
           make_manifest dist/manifest.json        jellyroulette_12.zip     12.0.0.0
           make_manifest dist/manifest-10.11.json  jellyroulette_10.11.zip  10.11.0.0
 
-      - name: 'Crear la release'
+      - name: 'Create release'
         uses: softprops/action-gh-release@v2
         with:
           name: 'JellyRoulette ${{ github.ref_name }}'
@@ -232,9 +231,9 @@ jobs:
           draft: false
           prerelease: false
 
-      # Los manifests generados se escriben en dist/ (sin seguimiento), así que
-      # cambiar de rama no provoca conflictos: se copian encima al final.
-      - name: 'Publicar los manifests en main'
+      # Generated manifests are written to dist/ (untracked), so switching
+      # branches causes no conflicts: they are copied over at the end.
+      - name: 'Publish manifests to main'
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -246,46 +245,46 @@ jobs:
           cp dist/manifest.json dist/manifest-10.11.json .
           git add manifest.json manifest-10.11.json
           if git diff --cached --quiet; then
-            echo "Los manifests ya estaban actualizados."
+            echo "Manifests were already up to date."
           else
-            git commit -m "chore(release): manifests generados para ${TAG} [skip ci]"
+            git commit -m "chore(release): generated manifests for ${TAG} [skip ci]"
             git push origin main
           fi
 
   # ==========================================================================
-  # 4) VERIFY — comprueba lo que un servidor Jellyfin va a descargar de verdad.
+  # 4) VERIFY — checks what a real Jellyfin server will actually download.
   #
-  # Este es el job que habría detectado los cinco fallos que rompían la
-  # instalación desde el catálogo: descarga cada sourceUrl, recalcula su MD5 y lo
-  # compara con el checksum declarado, abre el zip para confirmar que la DLL y el
-  # meta.json están en la raíz (que es donde los extrae el servidor), verifica que
-  # meta.json y manifest coincidan en guid/version/targetAbi, y que la DLL sea del
-  # target framework que corresponde a ese targetAbi.
+  # This job would have caught all five bugs that broke catalog installation:
+  # it downloads each sourceUrl, recomputes its MD5 and compares it with the
+  # declared checksum, opens the zip to confirm the DLL and meta.json are at
+  # the root (where the server extracts them), verifies meta.json and manifest
+  # match on guid/version/targetAbi, and that the DLL targets the framework
+  # matching that targetAbi.
   #
-  # Con reintentos: la CDN de raw.githubusercontent puede tardar unos segundos en
-  # servir el manifest que la CI acaba de commitear en main.
+  # With retries: the raw.githubusercontent CDN can take a few seconds to serve
+  # the manifest CI just committed to main.
   # ==========================================================================
   verify:
-    name: 'Verify (release publicada)'
+    name: 'Verify (published release)'
     runs-on: ubuntu-latest
     needs: release
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v4
 
-      - name: 'Validar los artefactos publicados'
+      - name: 'Validate published artifacts'
         env:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          for intento in 1 2 3 4; do
-            echo "--- intento $intento ---"
+          for attempt in 1 2 3 4; do
+            echo "--- attempt $attempt ---"
             if python3 .github/scripts/verify.py release --tag "$TAG" --repo "$REPO"; then
-              echo "Verificación superada."
+              echo "Verification passed."
               exit 0
             fi
-            [ "$intento" -lt 4 ] && { echo "Esperando 30 s a que la CDN se refresque…"; sleep 30; }
+            [ "$attempt" -lt 4 ] && { echo "Waiting 30s for CDN to refresh…"; sleep 30; }
           done
-          echo "::error::La release publicada no pasa la verificación."
+          echo "::error::Published release failed verification."
           exit 1

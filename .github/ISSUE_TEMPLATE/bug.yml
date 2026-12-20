@@ -1,18 +1,18 @@
-name: 🐞 Reportar bug
-description: Algo no funciona como debería
+name: 🐞 Report a bug
+description: Something isn't working as expected
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Gracias por el reporte. Cuantos más datos, más rápido se arregla.
+        Thanks for the report. The more details you provide, the faster it can be fixed.
 
   - type: input
     id: jellyfin-version
     attributes:
-      label: Versión de Jellyfin
-      description: "La ves en Panel → General, o ejecuta `curl http://localhost:8096/System/Info/Public | grep Version`"
+      label: Jellyfin version
+      description: "Found in Dashboard → General, or run `curl http://localhost:8096/System/Info/Public | grep Version`"
       placeholder: "10.11.11"
     validations:
       required: true
@@ -20,8 +20,8 @@ body:
   - type: input
     id: plugin-version
     attributes:
-      label: Versión de JellyRoulette
-      description: "Panel → Plugins → JellyRoulette (esquina superior derecha)"
+      label: JellyRoulette version
+      description: "Dashboard → Plugins → JellyRoulette (top-right corner)"
       placeholder: "1.1.0"
     validations:
       required: true
@@ -29,32 +29,32 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: ¿Cómo instalaste el plugin?
+      label: How did you install the plugin?
       options:
-        - Catálogo (automático)
-        - Manual (descarga del zip)
-        - Compilado desde el código fuente
+        - Catalog (automatic)
+        - Manual (zip download)
+        - Built from source
     validations:
       required: true
 
   - type: dropdown
     id: platform
     attributes:
-      label: Entorno del servidor
+      label: Server environment
       options:
-        - Windows (instalador)
+        - Windows (installer)
         - Windows (Docker)
-        - Linux (paquete)
+        - Linux (package)
         - Linux (Docker)
         - macOS
-        - Otro
+        - Other
     validations:
       required: true
 
   - type: dropdown
     id: browser
     attributes:
-      label: Navegador donde aparece el problema
+      label: Browser where the issue occurs
       options:
         - Chrome/Edge (Chromium)
         - Firefox
@@ -62,24 +62,24 @@ body:
         - Jellyfin Android
         - Jellyfin iOS
         - Jellyfin Android TV
-        - Otro
+        - Other
     validations:
       required: true
 
   - type: textarea
     id: what-happened
     attributes:
-      label: ¿Qué pasó?
-      description: "Describe el comportamiento observado y el esperado. Añade capturas si es posible."
+      label: What happened?
+      description: "Describe the observed and expected behavior. Add screenshots if possible."
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Logs relevantes
+      label: Relevant logs
       description: |
-        Pega aquí las líneas de `log_AAAAMMDD.log` donde aparezca `JellyRoulette` (o `[ERR]`/`[FTL]`).
+        Paste lines from `log_YYYYMMDD.log` mentioning `JellyRoulette` (or `[ERR]`/`[FTL]`).
         Windows: `C:\ProgramData\Jellyfin\Server\log\`
         Linux: `/var/log/jellyfin/`
         Docker: `docker logs jellyfin --tail 500`

@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 📚 Documentación y guía de instalación
+  - name: 📚 Documentation & Installation Guide
     url: https://github.com/Amahr/JellyRoulette#-jellyroulette
-    about: Consulta la guía antes de abrir un issue
-  - name: 🔒 Vulnerabilidades de seguridad
+    about: Check the guide before opening an issue
+  - name: 🔒 Security Vulnerabilities
     url: https://github.com/Amahr/JellyRoulette/security/advisories/new
-    about: NO abras un issue: usa el reporte privado
+    about: Do NOT open an issue — use private reporting

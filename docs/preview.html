@@ -1,33 +1,33 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JellyRoulette — Previsualización sin servidor</title>
+<title>JellyRoulette — Serverless Preview</title>
 <!--
     =========================================================================
-    PREVISUALIZACIÓN LOCAL DE LA RULETA
+    LOCAL ROULETTE PREVIEW
     =========================================================================
-    Abre este archivo directamente en el navegador (doble clic) y verás la
-    MISMA interfaz que inyecta el plugin en Jellyfin, pero con datos falsos:
-    no hace falta servidor, ni biblioteca, ni iniciar sesión.
+    Open this file directly in a browser (double-click) to see the EXACT
+    same UI the plugin injects into Jellyfin, backed by mock data:
+    no server, library, or login required.
 
-    Sirve para:
-      · Retocar colores/tamaños/animación y ver el resultado al instante.
-      · Comprobar el diseño responsive (estrecha la ventana o usa las DevTools
-        en modo móvil) sin reiniciar Jellyfin cada vez.
-      · Enseñarle el plugin a alguien antes de instalarlo.
+    Useful for:
+      · Tweaking colors/sizes/animation and seeing the result immediately.
+      · Checking responsive layout (resize the window or use DevTools mobile
+        mode) without restarting Jellyfin every time.
+      · Showing the plugin to someone before installing it.
 
-    Qué es real y qué es de pega:
-      · REAL:  Web/roulette.css y Web/roulette.js (los mismos que se incrustan
-               en la DLL y se sirven en producción).
-      · DE PEGA: window.ApiClient (un simulador con 60 títulos inventados y
-               pósters SVG generados al vuelo).
+    What is real vs. mocked:
+      · REAL:   Web/roulette.css and Web/roulette.js (the same files embedded
+                in the DLL and served in production).
+      · MOCKED: window.ApiClient (a simulator with 60 fictional titles and
+                on-the-fly generated SVG posters).
     =========================================================================
 -->
 <link rel="stylesheet" href="../Jellyfin.Plugin.JellyRoulette/Web/roulette.css">
 <style>
-    /* Solo para el fondo de esta página de demo. En Jellyfin el fondo lo pone él. */
+    /* Background for this demo page only. In Jellyfin, the server provides it. */
     html, body {
         margin: 0;
         min-height: 100%;
@@ -52,14 +52,14 @@
 <body>
 
 <div class="demo-note">
-    <p><strong>Previsualización de JellyRoulette</strong><br>
-    Datos simulados · la ruleta se abre sola en 1 segundo<br>
-    (pulsa <code>Esc</code> para cerrarla y el botón flotante para volver a abrirla)</p>
+    <p><strong>JellyRoulette Preview</strong><br>
+    Mock data · the roulette opens automatically in 1 second<br>
+    (press <code>Esc</code> to close it and the floating button to reopen)</p>
 </div>
 
 <script>
 /* =========================================================================
-   Simulador del ApiClient de Jellyfin
+   Jellyfin ApiClient simulator
    ========================================================================= */
 (function () {
     'use strict';
@@ -84,7 +84,7 @@
         'El jardín de alambre', 'Norte perdido', 'Bailando sobre hielo'
     ];
 
-    /* --- pósters SVG generados al vuelo (sin red, sin archivos) --- */
+    /* --- on-the-fly generated SVG posters (no network, no files) --- */
     var PALETTES = [
         ['#0f2027', '#2c5364'], ['#3a1c71', '#d76d77'], ['#134e5e', '#71b280'],
         ['#41295a', '#2f0743'], ['#1f4037', '#99f2c8'], ['#360033', '#0b8793'],
@@ -112,16 +112,16 @@
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
 
-    /* --- catálogo simulado --- */
+    /* --- mock catalog --- */
     var ITEMS = TITULOS.map(function (title, i) {
         return {
             Id: 'demo-' + i,
             Name: title,
             Type: i % 4 === 3 ? 'Series' : 'Movie',
             Year: 1972 + (i * 3) % 53,
-            Overview: 'Demo de JellyRoulette: «' + title + '» es un título inventado para poder ' +
-                      'probar la interfaz sin necesidad de un servidor Jellyfin real. Cambia los ' +
-                      'filtros y gira la ruleta todas las veces que quieras.',
+            Overview: 'JellyRoulette demo: "' + title + '" is a fictional title so you can ' +
+                      'test the UI without a real Jellyfin server. Change the filters and ' +
+                      'spin the roulette as many times as you like.',
             Genres: [GENRES[i % GENRES.length], GENRES[(i * 5 + 3) % GENRES.length]],
             CommunityRating: Math.round((5 + ((i * 7) % 50) / 10) * 10) / 10,
             OfficialRating: ['PG', 'PG-13', 'R', '16', '18'][i % 5],
@@ -133,9 +133,9 @@
     });
 
     var LIBRARIES = [
-        { Id: 'demo-lib-movies', Name: 'Películas', CollectionType: 'movies' },
+        { Id: 'demo-lib-movies', Name: 'Movies', CollectionType: 'movies' },
         { Id: 'demo-lib-tv', Name: 'Series', CollectionType: 'tvshows' },
-        { Id: 'demo-lib-music', Name: 'Música', CollectionType: 'music' }
+        { Id: 'demo-lib-music', Name: 'Music', CollectionType: 'music' }
     ];
 
     function parseParams(url) {
@@ -163,7 +163,7 @@
         return true;
     }
 
-    /* Retardo simulado de red para que se aprecie la fase de "barajando". */
+    /* Simulated network delay so the "shuffling" phase is visible. */
     function delayed(payload, ms) {
         return new Promise(function (resolve) {
             setTimeout(function () { resolve(JSON.parse(JSON.stringify(payload))); }, ms || 260);
@@ -241,12 +241,12 @@
         }
     };
 
-    /* Navegación simulada: en Jellyfin esto abriría la ficha del título. */
+    /* Simulated navigation: in Jellyfin this would open the title's detail page. */
     window.Dashboard = {
         navigate: function (target) {
-            console.info('[demo] Dashboard.navigate("' + target + '") — en Jellyfin abriría esa ficha.');
+            console.info('[demo] Dashboard.navigate("' + target + '") — in Jellyfin this would open that item.');
             var banner = document.createElement('div');
-            banner.textContent = 'Demo: se navegaría a #/' + target;
+            banner.textContent = 'Demo: would navigate to #/' + target;
             banner.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);' +
                 'background:#00a4dc;color:#04121a;padding:.6em 1.1em;border-radius:999px;' +
                 'font:600 .85rem system-ui,sans-serif;z-index:2147483647;box-shadow:0 8px 24px rgba(0,0,0,.5)';
@@ -255,7 +255,7 @@
         }
     };
 
-    /* Espacio de nombres que normalmente crea roulette.loader.js */
+    /* Namespace normally created by roulette.loader.js */
     window.JellyRoulette = {
         base: window.location.origin + '/JellyRoulette',
         version: '1.0.0-demo',
@@ -268,14 +268,14 @@
 <script src="../Jellyfin.Plugin.JellyRoulette/Web/roulette.js"></script>
 
 <script>
-    // Botón flotante (en Jellyfin lo inyecta roulette.loader.js).
+    // Floating button (in Jellyfin this is injected by roulette.loader.js).
     (function () {
         var fab = document.createElement('button');
         fab.type = 'button';
         fab.className = 'jr-fab jr-root';
         fab.id = 'jr-fab';
-        fab.title = 'Abrir JellyRoulette';
-        fab.setAttribute('aria-label', 'Abrir JellyRoulette');
+        fab.title = 'Open JellyRoulette';
+        fab.setAttribute('aria-label', 'Open JellyRoulette');
         fab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
             '<rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" opacity=".22"/>' +
             '<rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.7"/>' +
@@ -285,7 +285,7 @@
         fab.addEventListener('click', function () { window.JellyRoulette.open(); });
         document.body.appendChild(fab);
 
-        // Abrimos la ruleta sola para que la demo sea inmediata.
+        // Open the roulette automatically so the demo is immediate.
         setTimeout(function () { window.JellyRoulette.open(); }, 1000);
     })();
 </script>
