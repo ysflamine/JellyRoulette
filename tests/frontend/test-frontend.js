@@ -206,8 +206,11 @@ async function run(layout, mobile) {
     check('la ruleta se detuvo exactamente en el ganador', diff < 0.6,
         'angle=' + actual.toFixed(3) + ' esperado=' + expected.toFixed(3) + ' cartas=' + cards.length);
 
-    check('pósters con ApiKey (auth en <img>)',
-        Array.from(ring.querySelectorAll('img')).some((i) => i.src.indexOf('ApiKey=FAKE-TOKEN') !== -1));
+    const ringImgs = Array.from(ring.querySelectorAll('img'));
+    const allImgs = Array.from(overlay.querySelectorAll('img'));
+    check('pósters sin ApiKey ni token en la URL de <img>',
+        ringImgs.length > 0 && allImgs.every((i) => !/[?&]ApiKey=/i.test(i.src) && i.src.indexOf('FAKE-TOKEN') === -1),
+        allImgs.map((i) => i.src).slice(0, 2).join(', '));
 
     // Acciones del resultado
     const actions = result.querySelectorAll('.jr-hero-actions .jr-btn');
@@ -257,10 +260,49 @@ async function run(layout, mobile) {
     // documento ya inutilizado y ensuciarían la salida.
 }
 
+async function runGermanI18nCheck() {
+    console.log('\n=== i18n: Alemán (de-DE) ===');
+    const dom = makeDom('mui', false);
+    const w = dom.window;
+    Object.defineProperty(w.Navigator.prototype, 'language', {
+        get: function () { return 'de-DE'; },
+        configurable: true
+    });
+
+    const deJson = fs.readFileSync(path.resolve(WEB, '..', 'translations', 'de.json'), 'utf8');
+    w.fetch = async (url) => {
+        if (String(url).indexOf('/Translations?lang=de') !== -1) {
+            return { ok: true, status: 200, json: async () => JSON.parse(deJson) };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+    };
+
+    w.eval(loaderSrc);
+    await new Promise((r) => setTimeout(r, 400));
+    w.eval(uiSrc);
+    await new Promise((r) => setTimeout(r, 100));
+
+    check('idioma detectado es alemán (de)', w.JellyRoulette.i18n.lang === 'de', w.JellyRoulette.i18n.lang);
+
+    w.JellyRoulette.open();
+    await new Promise((r) => setTimeout(r, 300));
+
+    const overlay = w.document.getElementById('jr-overlay');
+    const spinBtn = overlay && overlay.querySelector('.jr-spin');
+    const chips = overlay ? overlay.querySelectorAll('.jr-chip') : [];
+    check('botón de giro en alemán (Drehen!)',
+        !!spinBtn && /Drehen!/.test(spinBtn.textContent),
+        spinBtn && spinBtn.textContent);
+    check('género traducido al alemán (Komödie)',
+        chips.length > 2 && /Komödie/.test(chips[2].textContent),
+        chips[2] && chips[2].textContent);
+}
+
 (async () => {
     await run('legacy', false);
     await run('mui', false);
     await run('legacy', true);
+    await runGermanI18nCheck();
 
     console.log('\n' + (failures === 0 ? 'TODO OK' : failures + ' FALLOS'));
     process.exit(failures === 0 ? 0 : 1);

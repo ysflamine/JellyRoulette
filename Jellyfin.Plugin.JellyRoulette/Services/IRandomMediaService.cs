@@ -31,10 +31,11 @@ public interface IRandomMediaService
     IReadOnlyList<GenreOptionDto> GetGenres(User? user, string? mediaType, Guid? libraryId, int limit);
 
     /// <summary>
-    /// Lista las bibliotecas configuradas en el servidor (para el desplegable de biblioteca).
+    /// Lista las bibliotecas accesibles para el usuario indicado (para el desplegable de biblioteca).
     /// </summary>
+    /// <param name="user">Usuario autenticado cuyos permisos de biblioteca se aplican.</param>
     /// <returns>Bibliotecas con su id, nombre y tipo de colección.</returns>
-    IReadOnlyList<LibraryOptionDto> GetLibraries();
+    IReadOnlyList<LibraryOptionDto> GetLibraries(User? user);
 
     /// <summary>
     /// Ejecuta la "tirada": cuenta cuántos elementos cumplen los filtros, elige uno

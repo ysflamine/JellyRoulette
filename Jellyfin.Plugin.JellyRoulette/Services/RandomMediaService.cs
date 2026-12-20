@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Jellyfin.Data;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.JellyRoulette.Models;
@@ -159,10 +160,23 @@ public sealed class RandomMediaService : IRandomMediaService
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<LibraryOptionDto> GetLibraries()
+    public IReadOnlyList<LibraryOptionDto> GetLibraries(User? user)
     {
+        if (user is null)
+        {
+            return [];
+        }
+
+        var hasAllFolders = user.HasPermission(PermissionKind.IsAdministrator)
+            || user.HasPermission(PermissionKind.EnableAllFolders);
+
+        HashSet<Guid>? enabledFolders = hasAllFolders
+            ? null
+            : user.GetPreferenceValues<Guid>(PreferenceKind.EnabledFolders).ToHashSet();
+
         return _libraryManager.GetVirtualFolders()
-            .Where(v => Guid.TryParse(v.ItemId, out _))
+            .Where(v => Guid.TryParse(v.ItemId, out var id)
+                && (hasAllFolders || enabledFolders!.Contains(id)))
             .Select(v => new LibraryOptionDto(
                 Guid.Parse(v.ItemId),
                 v.Name,

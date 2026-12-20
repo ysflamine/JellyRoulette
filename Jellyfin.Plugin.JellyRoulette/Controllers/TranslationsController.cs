@@ -13,8 +13,11 @@ namespace Jellyfin.Plugin.JellyRoulette.Controllers
         [HttpGet]
         public IActionResult GetTranslations([FromQuery] string lang = "en")
         {
-            // 1. Normalizar: si empieza por "es" usa español, si no, inglés (fallback seguro)
-            var normalizedLang = (lang ?? "en").StartsWith("es", System.StringComparison.OrdinalIgnoreCase) ? "es" : "en";
+            // 1. Normalizar: soporta español (es), alemán (de) e inglés (en, fallback seguro)
+            var code = (lang ?? "en").Trim();
+            var normalizedLang = code.StartsWith("es", System.StringComparison.OrdinalIgnoreCase) ? "es"
+                : code.StartsWith("de", System.StringComparison.OrdinalIgnoreCase) ? "de"
+                : "en";
             
             // 2. El nombre del recurso debe coincidir con: [RootNamespace].[Carpeta].[Archivo]
             var resourceName = $"Jellyfin.Plugin.JellyRoulette.translations.{normalizedLang}.json";

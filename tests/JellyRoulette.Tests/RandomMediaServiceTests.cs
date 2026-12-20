@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using Jellyfin.Data;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.JellyRoulette.Models;
 using Jellyfin.Plugin.JellyRoulette.Services;
 using MediaBrowser.Controller.Dto;
@@ -325,17 +327,77 @@ public class RandomMediaServiceTests
     [Fact]
     public void GetLibraries_SkipsEntriesWithoutValidId()
     {
+        var user = new User("unrestricted", "provider", "reset");
+        user.SetPermission(PermissionKind.EnableAllFolders, true);
+
         _libraryManager.GetVirtualFolders().Returns(
         [
             new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = Guid.NewGuid().ToString("N"), Name = "Películas", CollectionType = CollectionTypeOptions.movies },
             new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = "not-a-guid", Name = "Rota" }
         ]);
 
-        var libraries = CreateService().GetLibraries();
+        var libraries = CreateService().GetLibraries(user);
 
         Assert.Single(libraries);
         Assert.Equal("Películas", libraries[0].Name);
         Assert.Equal("movies", libraries[0].CollectionType);
+    }
+
+    [Fact]
+    public void GetLibraries_WhenUserIsNull_ReturnsEmpty()
+    {
+        _libraryManager.GetVirtualFolders().Returns(
+        [
+            new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = Guid.NewGuid().ToString("N"), Name = "Películas", CollectionType = CollectionTypeOptions.movies }
+        ]);
+
+        Assert.Empty(CreateService().GetLibraries(null));
+    }
+
+    [Fact]
+    public void GetLibraries_RestrictedUser_OnlySeesEnabledFolders()
+    {
+        var allowedId = Guid.NewGuid();
+        var restrictedId = Guid.NewGuid();
+
+        var user = new User("restricted", "provider", "reset");
+        user.SetPermission(PermissionKind.EnableAllFolders, false);
+        user.SetPreference(PreferenceKind.EnabledFolders, [allowedId]);
+
+        _libraryManager.GetVirtualFolders().Returns(
+        [
+            new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = allowedId.ToString("N"), Name = "Películas", CollectionType = CollectionTypeOptions.movies },
+            new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = restrictedId.ToString("N"), Name = "Privado", CollectionType = CollectionTypeOptions.movies }
+        ]);
+
+        var libraries = CreateService().GetLibraries(user);
+
+        Assert.Single(libraries);
+        Assert.Equal(allowedId, libraries[0].Id);
+        Assert.Equal("Películas", libraries[0].Name);
+    }
+
+    [Fact]
+    public void GetLibraries_AdminUser_SeesAllEligibleLibraries()
+    {
+        var lib1 = Guid.NewGuid();
+        var lib2 = Guid.NewGuid();
+
+        var admin = new User("admin", "provider", "reset");
+        admin.SetPermission(PermissionKind.IsAdministrator, true);
+        admin.SetPermission(PermissionKind.EnableAllFolders, false);
+
+        _libraryManager.GetVirtualFolders().Returns(
+        [
+            new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = lib1.ToString("N"), Name = "Películas", CollectionType = CollectionTypeOptions.movies },
+            new MediaBrowser.Model.Entities.VirtualFolderInfo { ItemId = lib2.ToString("N"), Name = "Series", CollectionType = CollectionTypeOptions.tvshows }
+        ]);
+
+        var libraries = CreateService().GetLibraries(admin);
+
+        Assert.Equal(2, libraries.Count);
+        Assert.Contains(libraries, l => l.Id == lib1);
+        Assert.Contains(libraries, l => l.Id == lib2);
     }
 
     [Fact]

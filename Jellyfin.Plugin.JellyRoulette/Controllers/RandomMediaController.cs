@@ -79,15 +79,23 @@ public class RandomMediaController : ControllerBase
     }
 
     /// <summary>
-    /// Obtiene las bibliotecas del servidor (para limitar la ruleta a una de ellas).
+    /// Obtiene las bibliotecas accesibles para el usuario actual (para limitar la ruleta a una de ellas).
     /// </summary>
     /// <returns>Lista de <see cref="LibraryOptionDto"/>.</returns>
     /// <response code="200">Bibliotecas devueltas.</response>
+    /// <response code="401">Sin sesión válida.</response>
     [HttpGet("Libraries")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IReadOnlyList<LibraryOptionDto>>> GetLibraries()
     {
-        var libraries = await Task.Run(() => _randomMedia.GetLibraries(), HttpContext.RequestAborted)
+        var user = ResolveCurrentUser();
+        if (user is null)
+        {
+            return Unauthorized("No se pudo determinar el usuario de Jellyfin para esta petición.");
+        }
+
+        var libraries = await Task.Run(() => _randomMedia.GetLibraries(user), HttpContext.RequestAborted)
             .ConfigureAwait(false);
 
         return Ok(libraries);

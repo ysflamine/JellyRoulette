@@ -24,7 +24,7 @@
 
     async function initI18n() {
         var browserLang = (navigator.language || navigator.userLanguage || 'en').split('-')[0].toLowerCase();
-        currentLang = (browserLang === 'es' || browserLang === 'en') ? browserLang : 'en';
+        currentLang = (browserLang === 'es' || browserLang === 'de' || browserLang === 'en') ? browserLang : 'en';
 
         if (typeof fetch !== 'function') return;
 
@@ -73,7 +73,7 @@
         get spinning() { return t('spinning'); },
         get shuffling() { return t('shuffling'); },
         matches: function (n) {
-            var locale = currentLang === 'es' ? 'es-ES' : 'en-US';
+            var locale = currentLang === 'es' ? 'es-ES' : (currentLang === 'de' ? 'de-DE' : 'en-US');
             return n === 1 ? t('matches_1') : t('matches_n').replace('{n}', n.toLocaleString(locale));
         },
         get winnerKicker() { return t('winner_kicker'); },
@@ -132,10 +132,38 @@
         'tv movie': 'TV Movie'
     };
 
+    // Nombres de géneros en alemán (TMDb)
+    var GENRE_DE = {
+        'action': 'Action', 'action & adventure': 'Action & Abenteuer',
+        'adventure': 'Abenteuer', 'animation': 'Animation',
+        'anime': 'Anime', 'biography': 'Biografie',
+        'children': 'Kinder', 'comedy': 'Komödie',
+        'crime': 'Krimi', 'documentary': 'Dokumentarfilm',
+        'drama': 'Drama', 'family': 'Familie',
+        'fantasy': 'Fantasy', 'film noir': 'Film Noir',
+        'game show': 'Spielshow', 'history': 'Historie',
+        'holiday': 'Weihnachten', 'horror': 'Horror',
+        'kids': 'Kinder', 'music': 'Musik',
+        'musical': 'Musikfilm', 'mystery': 'Mystery',
+        'news': 'Nachrichten', 'reality': 'Reality',
+        'romance': 'Liebesfilm', 'sci-fi & fantasy': 'Sci-Fi & Fantasy',
+        'science fiction': 'Science-Fiction', 'soap': 'Seifenoper',
+        'sport': 'Sport', 'sports': 'Sport',
+        'suspense': 'Spannung', 'talk show': 'Talkshow',
+        'thriller': 'Thriller', 'tv movie': 'Fernsehfilm',
+        'war': 'Kriegsfilm', 'war & politics': 'Krieg & Politik',
+        'western': 'Western'
+    };
+
     // Índice inverso: 'animación' -> 'animation', 'terror' -> 'horror', etc.
     var GENRE_BY_ES = {};
     Object.keys(GENRE_ES).forEach(function (k) {
         GENRE_BY_ES[String(GENRE_ES[k][0]).toLowerCase()] = k;
+    });
+
+    var GENRE_BY_DE = {};
+    Object.keys(GENRE_DE).forEach(function (k) {
+        GENRE_BY_DE[String(GENRE_DE[k]).toLowerCase()] = k;
     });
 
     function genreLabel(name) {
@@ -148,13 +176,18 @@
         } else if (GENRE_BY_ES[key]) {
             engKey = GENRE_BY_ES[key];                      // metadatos en español
             hit = GENRE_ES[engKey];
+        } else if (GENRE_BY_DE[key]) {
+            engKey = GENRE_BY_DE[key];                      // metadatos en alemán
+            hit = GENRE_ES[engKey];
         }
         if (!hit) return { text: name, emoji: '🎲' };
 
         // El texto se muestra en el idioma de la interfaz; el emoji siempre sale del mapa.
         var text = currentLang === 'es'
             ? hit[0]
-            : (GENRE_EN_PRETTY[engKey] || engKey.replace(/(^|\s)\w/g, function (c) { return c.toUpperCase(); }));
+            : (currentLang === 'de' && GENRE_DE[engKey])
+                ? GENRE_DE[engKey]
+                : (GENRE_EN_PRETTY[engKey] || engKey.replace(/(^|\s)\w/g, function (c) { return c.toUpperCase(); }));
         return { text: text, emoji: hit[1] };
     }
 
@@ -245,14 +278,11 @@
         var c = apiClient(); var w = maxWidth || 320;
         if (c && typeof c.getImageUrl === 'function') {
             try {
-                var u = c.getImageUrl(item.id, { type: 'Primary', maxWidth: w, quality: 90 });
-                var token = accessToken();
-                if (token && u.indexOf('ApiKey=') === -1) u += (u.indexOf('?') === -1 ? '?' : '&') + 'ApiKey=' + encodeURIComponent(token);
-                return u;
+                return c.getImageUrl(item.id, { type: 'Primary', maxWidth: w, quality: 90 });
             } catch (e) {}
         }
         var base = serverAddress() + '/Items/' + encodeURIComponent(item.id) + '/Images/Primary';
-        return base + '?maxWidth=' + w + '&quality=90' + (accessToken() ? '&ApiKey=' + encodeURIComponent(accessToken()) : '');
+        return base + '?maxWidth=' + w + '&quality=90';
     }
 
     /* ==================================================================
