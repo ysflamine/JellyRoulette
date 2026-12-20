@@ -1,6 +1,6 @@
 # 🎲 JellyRoulette
 
-![CI](https://github.com/ysflamine/JellyRoulette/actions/workflows/build.yml/badge.svg)
+![CI](https://github.com/Amahr/JellyRoulette/actions/workflows/build.yml/badge.svg)
 ![Jellyfin](https://img.shields.io/badge/Jellyfin-12.x%20%7C%2010.11.x-informational)
 ![.NET](https://img.shields.io/badge/.NET-10%20%7C%209-512BD4)
 ![Docs](https://img.shields.io/badge/docs-English%20%7C%20Espa%C3%B1ol-blue)
@@ -91,13 +91,13 @@ This method allows the plugin to update from the Jellyfin admin panel.
 **Jellyfin 12.x**
 
 ```text
-https://raw.githubusercontent.com/ysflamine/JellyRoulette/main/manifest.json
+https://raw.githubusercontent.com/Amahr/JellyRoulette/main/manifest.json
 ```
 
 **Jellyfin 10.11.x**
 
 ```text
-https://raw.githubusercontent.com/ysflamine/JellyRoulette/main/manifest-10.11.json
+https://raw.githubusercontent.com/Amahr/JellyRoulette/main/manifest-10.11.json
 ```
 
 4. Save, open the **Catalog** tab, search for **JellyRoulette** under the **General** category and click **Install**.

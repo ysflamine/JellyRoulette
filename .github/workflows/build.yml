@@ -16,7 +16,7 @@ env:
   PROJECT: Jellyfin.Plugin.JellyRoulette
   PLUGIN_NAME: JellyRoulette
   PLUGIN_GUID: f299f82b-8485-4547-be7c-14e0e10e3b2c
-  PLUGIN_OWNER: ysflamine
+  PLUGIN_OWNER: Amahr
 
 jobs:
   # ==========================================================================
@@ -187,7 +187,7 @@ jobs:
               --arg sum   "$sum" \
               --arg ts    "$TS" \
               --arg log   "$log" \
-              --arg img   "https://raw.githubusercontent.com/ysflamine/JellyRoulette/main/docs/logo.svg" \
+              --arg img   "https://raw.githubusercontent.com/${{ github.repository }}/main/docs/logo.svg" \
               --arg desc  "Ruleta 3D de pósters integrada en la cabecera de Jellyfin: elige género, tipo de medio, biblioteca y si solo quieres títulos no vistos, y deja que el azar decida qué ver." \
               --arg over  "Ruleta aleatoria de películas y series para la interfaz web de Jellyfin" \
               '[{
