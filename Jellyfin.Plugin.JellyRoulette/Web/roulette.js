@@ -1,35 +1,3 @@
-// ==========================================
-// SISTEMA DE TRADUCCIÓN (I18N)
-// ==========================================
-let i18nDict = {};
-let currentLang = 'en';
-
-async function initI18n() {
-    const browserLang = (navigator.language || navigator.userLanguage || 'en').split('-')[0].toLowerCase();
-    currentLang = ['es', 'en'].includes(browserLang) ? browserLang : 'en';
-    
-    if (typeof fetch !== 'function') return;
-    
-    try {
-        const response = await fetch(`/JellyRoulette/Translations?lang=${currentLang}`);
-        if (response.ok) {
-            i18nDict = await response.json();
-        } else {
-            const fallback = await fetch(`/JellyRoulette/Translations?lang=en`);
-            i18nDict = await fallback.json();
-        }
-    } catch (e) {
-        console.warn("JellyRoulette: Fallo al cargar traducciones, usando claves por defecto.", e);
-    }
-}
-
-function t(key) {
-    return i18nDict[key] || key;
-}
-
-initI18n();
-// ==========================================
-
 /* =========================================================================
    JellyRoulette — roulette.js (interfaz completa)
    ========================================================================= */
@@ -42,6 +10,47 @@ initI18n();
     }
 
     var LOG = '[JellyRoulette]';
+
+    // ==========================================
+    // SISTEMA DE TRADUCCIÓN (I18N — encapsulado en el IIFE)
+    // ==========================================
+    var i18nDict = {};
+    var currentLang = 'en';
+
+    function translationsBase() {
+        if (JR.base) return String(JR.base).replace(/\/$/, '');
+        return '/JellyRoulette';
+    }
+
+    async function initI18n() {
+        var browserLang = (navigator.language || navigator.userLanguage || 'en').split('-')[0].toLowerCase();
+        currentLang = (browserLang === 'es' || browserLang === 'en') ? browserLang : 'en';
+
+        if (typeof fetch !== 'function') return;
+
+        var base = translationsBase();
+        try {
+            var response = await fetch(base + '/Translations?lang=' + encodeURIComponent(currentLang));
+            if (response.ok) {
+                i18nDict = await response.json();
+            } else {
+                var fallback = await fetch(base + '/Translations?lang=en');
+                if (fallback.ok) {
+                    i18nDict = await fallback.json();
+                }
+            }
+        } catch (e) {
+            if (window.console && console.warn) {
+                console.warn(LOG, 'Fallo al cargar traducciones, usando claves por defecto.', e);
+            }
+        }
+    }
+
+    function t(key) {
+        return i18nDict[key] || key;
+    }
+
+    initI18n();
 
     /* ==================================================================
        1. Textos y utilidades (Ahora usan getters para evaluar t() en tiempo real)
@@ -247,34 +256,112 @@ initI18n();
     }
 
     /* ==================================================================
-       3. Tema camaleón
+       3. Tema dinámico (MUI + Custom CSS + muestreo seguro para 10.11)
        ================================================================== */
+    var SAMPLED_VARS = [
+        '--jr-sampled-bg', '--jr-sampled-surface', '--jr-sampled-surface-2',
+        '--jr-sampled-accent', '--jr-sampled-accent-contrast',
+        '--jr-sampled-text', '--jr-sampled-text-dim',
+        '--jr-sampled-divider', '--jr-sampled-hover', '--jr-sampled-focus'
+    ];
+
+    function clearSampled(node) {
+        if (!node || !node.style) return;
+        for (var i = 0; i < SAMPLED_VARS.length; i++) {
+            node.style.removeProperty(SAMPLED_VARS[i]);
+        }
+        node.classList.remove('jr-sampled');
+    }
+
+    function isOpaqueColor(value) {
+        if (!value || value === 'transparent' || value === 'none') return false;
+        var m = String(value).match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+        if (!m) return true;
+        return m[4] === undefined || parseFloat(m[4]) > 0.05;
+    }
+
+    function probeStyle(className, prop) {
+        if (!document.body) return null;
+        var probe = document.createElement('div');
+        probe.className = className;
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;visibility:hidden;pointer-events:none;';
+        document.body.appendChild(probe);
+        var value = null;
+        try {
+            var v = getComputedStyle(probe)[prop];
+            if (isOpaqueColor(v)) value = v;
+        } catch (e) { /* ignorable */ }
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        return value;
+    }
+
+    function sampleFirst(selectors, prop, probeClass, fallback) {
+        for (var i = 0; i < selectors.length; i++) {
+            var node = document.querySelector(selectors[i]);
+            if (!node) continue;
+            var value = getComputedStyle(node)[prop];
+            if (isOpaqueColor(value)) return value;
+        }
+        if (probeClass) {
+            var probed = probeStyle(probeClass, prop);
+            if (probed) return probed;
+        }
+        return fallback;
+    }
+
     function applyTheme(root) {
+        if (!root) return;
         var cs = getComputedStyle(document.documentElement);
         var hasJfVars = false;
-        ['--jf-palette-primary-main', '--jf-palette-background-default'].forEach(function (v) { if (cs.getPropertyValue(v) && cs.getPropertyValue(v).trim()) hasJfVars = true; });
-        if (hasJfVars) { root.classList.remove('jr-sampled'); return; }
-        function sample(selector, prop, fallback) {
-            var node = document.querySelector(selector); if (!node) return fallback;
-            var value = getComputedStyle(node)[prop]; return value && value !== 'rgba(0, 0, 0, 0)' ? value : fallback;
+        ['--jf-palette-primary-main', '--jf-palette-background-default'].forEach(function (v) {
+            if (cs.getPropertyValue(v) && cs.getPropertyValue(v).trim()) hasJfVars = true;
+        });
+
+        var fab = document.getElementById('jr-fab');
+        if (hasJfVars) {
+            clearSampled(root);
+            if (fab) clearSampled(fab);
+            return;
         }
-        root.style.setProperty('--jr-bg', sample('html', 'backgroundColor', '#101010'));
-        root.style.setProperty('--jr-surface', sample('.backgroundContainer', 'backgroundColor', '#1c1c1c'));
-        root.style.setProperty('--jr-surface-2', sample('.skinHeader', 'backgroundColor', '#242424'));
-        root.style.setProperty('--jr-accent', sample('.button-submit', 'backgroundColor', '#00a4dc'));
-        root.style.setProperty('--jr-text', sample('.skinHeader', 'color', '#ffffff'));
-        var bg = getComputedStyle(root).getPropertyValue('--jr-bg').trim();
-        if (isLight(bg)) {
-            root.style.setProperty('--jr-veil', 'rgba(245, 247, 250, .82)'); root.style.setProperty('--jr-text-dim', 'rgba(0, 0, 0, .62)');
-            root.style.setProperty('--jr-divider', 'rgba(0, 0, 0, .14)'); root.style.setProperty('--jr-hover', 'rgba(0, 0, 0, .06)'); root.style.setProperty('--jr-accent-contrast', '#ffffff');
-        } else {
-            root.style.setProperty('--jr-veil', 'rgba(6, 8, 12, .8)'); root.style.setProperty('--jr-text-dim', 'rgba(255, 255, 255, .72)');
+
+        // Escribimos en --jr-sampled-* (nunca en --jr-*) para que cualquier
+        // Custom CSS del usuario que defina --jr-* o --accent tenga prioridad.
+        var bg = sampleFirst(['html', 'body', '.backgroundContainer'], 'backgroundColor', null, '#101010');
+        var surface = sampleFirst(['.dialog', '.mainDrawer', '.cardBox', '.backgroundContainer'], 'backgroundColor', 'dialog', '#1c1c1c');
+        var surface2 = sampleFirst(['.skinHeader', '.cardBox', '.mainDrawer'], 'backgroundColor', null, '#242424');
+        var accent = sampleFirst(['.button-submit', '.emby-tab-button-active', '.navMenuOption-selected'], 'backgroundColor', 'button-submit', '#00a4dc');
+        var text = sampleFirst(['body', '.skinHeader', 'html'], 'color', null, isLight(bg) ? '#101010' : '#ffffff');
+        var accentContrast = isLight(accent) ? '#101010' : '#ffffff';
+        var lightBg = isLight(bg);
+
+        var targets = fab ? [root, fab] : [root];
+        for (var tIdx = 0; tIdx < targets.length; tIdx++) {
+            var target = targets[tIdx];
+            target.style.setProperty('--jr-sampled-bg', bg);
+            target.style.setProperty('--jr-sampled-surface', surface);
+            target.style.setProperty('--jr-sampled-surface-2', surface2);
+            target.style.setProperty('--jr-sampled-accent', accent);
+            target.style.setProperty('--jr-sampled-accent-contrast', accentContrast);
+            target.style.setProperty('--jr-sampled-text', text);
+            if (lightBg) {
+                target.style.setProperty('--jr-sampled-text-dim', 'rgba(0, 0, 0, .64)');
+                target.style.setProperty('--jr-sampled-divider', 'rgba(0, 0, 0, .14)');
+                target.style.setProperty('--jr-sampled-hover', 'rgba(0, 0, 0, .06)');
+                target.style.setProperty('--jr-sampled-focus', 'rgba(0, 0, 0, .12)');
+            } else {
+                target.style.setProperty('--jr-sampled-text-dim', 'rgba(255, 255, 255, .72)');
+                target.style.setProperty('--jr-sampled-divider', 'rgba(255, 255, 255, .14)');
+                target.style.setProperty('--jr-sampled-hover', 'rgba(255, 255, 255, .08)');
+                target.style.setProperty('--jr-sampled-focus', 'rgba(255, 255, 255, .14)');
+            }
+            target.classList.add('jr-sampled');
         }
-        root.classList.add('jr-sampled');
     }
+
     function isLight(color) {
         var m = String(color).match(/[\d.]+/g); if (!m || m.length < 3) return false;
-        var r = +m[0], g = +m[1], b = +m[2]; return (0.299 * r + 0.587 * g + 0.114 * b) > 140;
+        var r = +m[0], g = +m[1], b = +m[2]; return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
     }
 
     /* ==================================================================
@@ -300,7 +387,9 @@ initI18n();
         var top = el('div', 'jr-top');
         var logo = el('div', 'jr-logo');
         logo.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="currentColor" opacity=".16"/><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/><circle cx="16" cy="16" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/></svg>';
-        var title = el('h2', 'jr-title'); title.innerHTML = STR.titleA + '<em>' + STR.titleB + '</em>';
+        var title = el('h2', 'jr-title');
+        title.appendChild(document.createTextNode(STR.titleA));
+        title.appendChild(el('em', null, STR.titleB));
         logo.appendChild(title);
         var spacer = el('div', 'jr-spacer');
         var closeBtn = el('button', 'jr-icon-btn'); closeBtn.type = 'button'; closeBtn.title = STR.close;
@@ -319,7 +408,8 @@ initI18n();
         [['movie', STR.typeMovie, ICON.movie], ['series', STR.typeSeries, ICON.tv], ['both', STR.typeBoth, ICON.both]].forEach(function (def) {
             var b = el('button', 'jr-seg'); b.type = 'button'; b.dataset.value = def[0];
             b.setAttribute('aria-pressed', String(state.mediaType === def[0])); b.title = def[1];
-            b.innerHTML = def[2] + '<span class="jr-seg-text">' + def[1] + '</span>';
+            b.innerHTML = def[2];
+            b.appendChild(el('span', 'jr-seg-text', def[1]));
             b.addEventListener('click', function () {
                 if (state.mediaType === def[0]) return; state.userTouched = true; state.mediaType = def[0];
                 syncSegmented(); onFiltersChanged(true);
@@ -349,7 +439,8 @@ initI18n();
         var notice = el('div', 'jr-notice'); notice.dataset.show = 'false'; stageWrap.appendChild(notice); els.notice = notice;
 
         var controls = el('div', 'jr-controls'); var spinBtn = el('button', 'jr-spin'); spinBtn.type = 'button';
-        spinBtn.innerHTML = ICON.dice + '<span>' + STR.spin + '</span>';
+        spinBtn.innerHTML = ICON.dice;
+        spinBtn.appendChild(el('span', null, STR.spin));
         spinBtn.addEventListener('click', function () { spin(); });
         var status = el('div', 'jr-status'); status.setAttribute('aria-live', 'polite');
         var hint = el('div', 'jr-hint'); hint.innerHTML = STR.hint;
@@ -385,13 +476,17 @@ initI18n();
         var box = els.genres; box.textContent = '';
         var all = el('button', 'jr-chip'); all.type = 'button'; all.dataset.genre = '';
         all.setAttribute('aria-pressed', String(state.genres.length === 0));
-        all.innerHTML = '<span aria-hidden="true">🎲</span>' + STR.genreAll;
+        all.innerHTML = '<span aria-hidden="true">🎲</span>';
+        all.appendChild(document.createTextNode(STR.genreAll));
         all.addEventListener('click', function () { state.genres = []; syncChips(); onFiltersChanged(false); });
         box.appendChild(all);
         state.genreList.forEach(function (g) {
             var label = genreLabel(g.name); var chip = el('button', 'jr-chip'); chip.type = 'button'; chip.dataset.genre = g.name;
             chip.setAttribute('aria-pressed', String(state.genres.indexOf(g.name) !== -1)); chip.title = g.name + ' · ' + g.totalCount;
-            chip.innerHTML = '<span aria-hidden="true">' + label.emoji + '</span><span>' + escapeHtml(label.text) + '</span><span class="jr-count">' + g.totalCount + '</span>';
+            var emojiSpan = el('span', null, label.emoji); emojiSpan.setAttribute('aria-hidden', 'true');
+            chip.appendChild(emojiSpan);
+            chip.appendChild(el('span', null, label.text));
+            chip.appendChild(el('span', 'jr-count', String(g.totalCount)));
             chip.addEventListener('click', function () {
                 var idx = state.genres.indexOf(g.name);
                 if (idx === -1) state.genres.push(g.name); else state.genres.splice(idx, 1);
@@ -525,14 +620,15 @@ initI18n();
     /* ==================================================================
        6. Lógica de la tirada
        ================================================================== */
-    function setStatus(html) { els.status.innerHTML = html || ''; }
+    function setStatus(text) { els.status.textContent = text || ''; }
     function showNotice(kind, title, text, actionLabel, actionFn) {
         var box = els.notice; box.textContent = ''; var inner = el('div', 'jr-notice-inner');
         inner.innerHTML = (kind === 'error' ? ICON.sad : ICON.info);
         inner.appendChild(el('h3', null, title)); inner.appendChild(el('p', null, text));
         if (actionLabel) {
             var b = el('button', 'jr-btn jr-btn-primary'); b.type = 'button';
-            b.innerHTML = ICON.refresh + '<span>' + escapeHtml(actionLabel) + '</span>';
+            b.innerHTML = ICON.refresh;
+            b.appendChild(el('span', null, actionLabel));
             b.addEventListener('click', actionFn); inner.appendChild(b);
         }
         box.appendChild(inner); box.dataset.show = 'true';
@@ -615,7 +711,9 @@ initI18n();
         if (state.phase === 'spinning' || state.phase === 'settling' || state.phase === 'shuffling') return;
         hideNotice(); hideResult();
         state.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-        els.spinBtn.disabled = true; els.spinBtn.innerHTML = '<span class="jr-spinner" style="width:18px;height:18px;border-width:2px"></span><span>' + STR.spinning + '</span>';
+        els.spinBtn.disabled = true;
+        els.spinBtn.innerHTML = '<span class="jr-spinner" style="width:18px;height:18px;border-width:2px"></span>';
+        els.spinBtn.appendChild(el('span', null, STR.spinning));
         setStatus(STR.shuffling); var startedAt = performance.now();
 
         if (state.reducedMotion) {
@@ -657,7 +755,7 @@ initI18n();
     }
 
     function stopSpinVisuals() { stopLoop(); els.ring.classList.remove('jr-spinning'); els.overlay.classList.remove('jr-shuffling'); }
-    function resetSpinButton() { els.spinBtn.disabled = false; els.spinBtn.innerHTML = ICON.dice + '<span>' + STR.spin + '</span>'; }
+    function resetSpinButton() { els.spinBtn.disabled = false; els.spinBtn.innerHTML = ICON.dice; els.spinBtn.appendChild(el('span', null, STR.spin)); }
 
     function revealWinner(item) {
         stopLoop(); els.overlay.classList.remove('jr-shuffling');
@@ -665,7 +763,7 @@ initI18n();
         els.viewport.style.transition = 'opacity .32s ease, transform .42s ease'; els.viewport.style.opacity = '0'; els.viewport.style.transform = 'scale(.82)';
         els.pointer.style.opacity = '0';
         renderHero(item); els.result.dataset.show = 'true'; state.phase = 'done';
-        resetSpinButton(); els.spinBtn.innerHTML = ICON.refresh + '<span>' + STR.spinAgain + '</span>';
+        resetSpinButton(); els.spinBtn.innerHTML = ICON.refresh; els.spinBtn.appendChild(el('span', null, STR.spinAgain));
         var focusTarget = els.result.querySelector('.jr-btn-primary') || els.result.querySelector('.jr-btn');
         if (focusTarget) window.setTimeout(function () { focusTarget.focus(); }, 60);
     }
@@ -675,7 +773,7 @@ initI18n();
         if (els.ring) { els.ring.style.transition = ''; els.ring.style.opacity = ''; }
         if (els.viewport) { els.viewport.style.transition = ''; els.viewport.style.opacity = ''; els.viewport.style.transform = ''; }
         if (els.pointer) els.pointer.style.opacity = '';
-        if (els.spinBtn) els.spinBtn.innerHTML = ICON.dice + '<span>' + STR.spin + '</span>';
+        if (els.spinBtn) { els.spinBtn.innerHTML = ICON.dice; els.spinBtn.appendChild(el('span', null, STR.spin)); }
         state.phase = 'idle';
     }
 
@@ -711,11 +809,11 @@ initI18n();
         if (item.overview) body.appendChild(el('p', 'jr-hero-overview', item.overview));
 
         var actions = el('div', 'jr-hero-actions');
-        var playBtn = el('button', 'jr-btn jr-btn-primary'); playBtn.type = 'button'; playBtn.innerHTML = ICON.play + '<span>' + STR.playItem + '</span>';
+        var playBtn = el('button', 'jr-btn jr-btn-primary'); playBtn.type = 'button'; playBtn.innerHTML = ICON.play; playBtn.appendChild(el('span', null, STR.playItem));
         playBtn.addEventListener('click', function () { openItem(item.id, true); });
-        var openBtn = el('button', 'jr-btn'); openBtn.type = 'button'; openBtn.innerHTML = ICON.info + '<span>' + STR.openItem + '</span>';
+        var openBtn = el('button', 'jr-btn'); openBtn.type = 'button'; openBtn.innerHTML = ICON.info; openBtn.appendChild(el('span', null, STR.openItem));
         openBtn.addEventListener('click', function () { openItem(item.id, false); });
-        var againBtn = el('button', 'jr-btn'); againBtn.type = 'button'; againBtn.innerHTML = ICON.refresh + '<span>' + STR.spinAgain + '</span>';
+        var againBtn = el('button', 'jr-btn'); againBtn.type = 'button'; againBtn.innerHTML = ICON.refresh; againBtn.appendChild(el('span', null, STR.spinAgain));
         againBtn.addEventListener('click', function () { hideResult(); spin(); });
         actions.appendChild(playBtn); actions.appendChild(openBtn); actions.appendChild(againBtn);
         body.appendChild(actions);
@@ -744,13 +842,20 @@ initI18n();
     /* ==================================================================
        7. Apertura / cierre / foco
        ================================================================== */
+    var prevBodyOverflow = '';
+
     function open() {
         buildOverlay(); applyTheme(els.overlay);
-        state.lastFocus = document.activeElement; state.open = true; els.overlay.dataset.open = 'true'; document.body.style.overflow = 'hidden';
+        state.lastFocus = document.activeElement;
+        if (!state.open) {
+            prevBodyOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+        }
+        state.open = true; els.overlay.dataset.open = 'true';
         window.requestAnimationFrame(function () { computeGeometry(); buildRing(); primeRing(); var closeBtn = els.overlay.querySelector('.jr-icon-btn'); if (closeBtn) closeBtn.focus(); });
     }
     function close() {
-        if (!state.open) return; state.open = false; stopSpinVisuals(); els.overlay.dataset.open = 'false'; document.body.style.overflow = '';
+        if (!state.open) return; state.open = false; stopSpinVisuals(); els.overlay.dataset.open = 'false'; document.body.style.overflow = prevBodyOverflow;
         hideResult(); hideNotice(); setStatus('');
         if (state.lastFocus && state.lastFocus.focus) { try { state.lastFocus.focus(); } catch (e) {} }
     }

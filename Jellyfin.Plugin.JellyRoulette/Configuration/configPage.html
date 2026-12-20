@@ -185,9 +185,15 @@
                     }
                 }).then(function (r) { return r.json(); })
                   .then(function (info) {
-                      box.innerHTML = 'Versión del plugin: <strong>' + (info.version || info.Version || '?') +
-                          '</strong> · interfaz inyectada: <strong>' +
-                          (window.JellyRoulette && window.JellyRoulette.uiLoaded ? 'sí' : 'no (recarga la web)') + '</strong>';
+                      box.textContent = '';
+                      box.appendChild(document.createTextNode('Versión del plugin: '));
+                      var verEl = document.createElement('strong');
+                      verEl.textContent = String((info && (info.version || info.Version)) || '?');
+                      box.appendChild(verEl);
+                      box.appendChild(document.createTextNode(' · interfaz inyectada: '));
+                      var uiEl = document.createElement('strong');
+                      uiEl.textContent = (window.JellyRoulette && window.JellyRoulette.uiLoaded) ? 'sí' : 'no (recarga la web)';
+                      box.appendChild(uiEl);
                   }).catch(function () { /* sin versión, no pasa nada */ });
             }
 

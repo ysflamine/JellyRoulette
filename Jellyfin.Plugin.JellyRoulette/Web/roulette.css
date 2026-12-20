@@ -17,23 +17,33 @@
 /* 1. Variables del tema                                               */
 /* ------------------------------------------------------------------ */
 .jr-root {
-    /* Jellyfin 12 (MUI) → valor por defecto razonable si no existe */
-    --jr-accent: var(--jf-palette-primary-main, #00a4dc);
-    --jr-accent-contrast: var(--jf-palette-primary-contrastText, #04121a);
-    --jr-bg: var(--jf-palette-background-default, #101010);
-    --jr-surface: var(--jf-palette-background-paper, #202020);
-    --jr-surface-2: var(--jf-palette-SnackbarContent-bg, #303030);
-    --jr-text: var(--jf-palette-text-primary, #fff);
-    --jr-text-dim: var(--jf-palette-text-secondary, rgba(255, 255, 255, .72));
-    --jr-divider: var(--jf-palette-divider, rgba(255, 255, 255, .14));
-    --jr-hover: var(--jf-palette-action-hover, rgba(255, 255, 255, .08));
-    --jr-focus: var(--jf-palette-action-focus, rgba(255, 255, 255, .14));
-    --jr-radius: .5rem;
-    --jr-radius-lg: 1rem;
+    font-family: inherit;
 
-    /* Sombras y velos (fijos: funcionan sobre cualquier tema) */
-    --jr-veil: rgba(6, 8, 12, .78);
-    --jr-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+    /* Cascada de tokens:
+       1) Jellyfin 12 (MUI: --jf-palette-*, --jf-shape-*)
+       2) Temas CSS personalizados comunes (--accent-color, --accent, --rounding…)
+       3) Valores muestreados en tiempo real por JS (--jr-sampled-*) para 10.11/clásico
+       4) Respaldo seguro por defecto
+       Cualquier CSS personalizado que defina --jr-* o --jf-palette-* tiene prioridad. */
+    --jr-accent: var(--jf-palette-primary-main, var(--accent-color, var(--accent, var(--activeColor, var(--primary-accent-color, var(--jr-sampled-accent, #00a4dc))))));
+    --jr-accent-contrast: var(--jf-palette-primary-contrastText, var(--jr-sampled-accent-contrast, #ffffff));
+    --jr-bg: var(--jf-palette-background-default, var(--primary-background-color, var(--bg-color, var(--jr-sampled-bg, #101010))));
+    --jr-surface: var(--jf-palette-background-paper, var(--secondary-background-color, var(--card-background-color, var(--jr-sampled-surface, #202020))));
+    --jr-surface-2: var(--jf-palette-SnackbarContent-bg, var(--headerColor, var(--jr-sampled-surface-2, #303030)));
+    --jr-text: var(--jf-palette-text-primary, var(--primary-text-color, var(--text-color, var(--jr-sampled-text, #ffffff))));
+    --jr-text-dim: var(--jf-palette-text-secondary, var(--secondary-text-color, var(--jr-sampled-text-dim, rgba(255, 255, 255, .72))));
+    --jr-divider: var(--jf-palette-divider, var(--jr-sampled-divider, rgba(255, 255, 255, .14)));
+    --jr-hover: var(--jf-palette-action-hover, var(--jr-sampled-hover, rgba(255, 255, 255, .08)));
+    --jr-focus: var(--jf-palette-action-focus, var(--jr-sampled-focus, rgba(255, 255, 255, .14)));
+    --jr-radius: var(--jf-shape-borderRadius, var(--rounding, var(--border-radius, .5rem)));
+    --jr-radius-lg: calc(var(--jr-radius) * 1.5);
+
+    /* Velos, controles y sombras derivados del tema activo */
+    --jr-veil: rgba(16, 16, 16, .82);
+    --jr-veil: color-mix(in srgb, var(--jr-bg) 82%, transparent);
+    --jr-control-bg: rgba(128, 128, 128, .12);
+    --jr-control-bg: color-mix(in srgb, var(--jr-surface) 78%, transparent);
+    --jr-shadow: 0 18px 48px rgba(0, 0, 0, .5);
 
     /* Tamaños de la ruleta: los calcula el JS según el viewport */
     --jr-card-w: 132px;
@@ -43,12 +53,13 @@
     --jr-tilt: -7deg;
     --jr-angle: 0deg;
 
-    /* Colores de acento "casino" (solo detalles, nunca el fondo) */
-    --jr-gold: #f4c95d;
-    --jr-gold-dim: #b8912f;
+    /* Acentos secundarios derivados del tema activo (sin colores fijos) */
+    --jr-gold: var(--jf-palette-secondary-main, var(--jr-accent));
+    --jr-gold-dim: var(--jr-accent-line);
+    --jr-rating-color: var(--jf-palette-warning-main, var(--jr-accent));
 }
 
-/* Versiones claras de los colores de acento, con color-mix y respaldo */
+/* Versiones translúcidas del color de acento, con color-mix y respaldo */
 .jr-root {
     --jr-accent-soft: rgba(0, 164, 220, .18);
     --jr-accent-soft: color-mix(in srgb, var(--jr-accent) 20%, transparent);
@@ -60,26 +71,38 @@
 /* 2. Botones de entrada (cabecera / flotante)                         */
 /* ------------------------------------------------------------------ */
 
-/* Botón dentro de la cabecera clásica de Jellyfin (layout legacy) */
+/* Botón dentro de la cabecera de Jellyfin (clásica y MUI).
+   Dimensiones cuadradas explícitas + align-self: center evitan que un
+   contenedor flex lo estire en vertical ni que el SVG colapse a 0×0. */
 .jr-header-button {
     position: relative;
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    align-self: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    aspect-ratio: 1 / 1;
     border: 0;
     background: transparent;
     color: inherit;
     cursor: pointer;
-    padding: .5em;
-    margin: 0 .1em;
+    padding: 8px;
+    margin: 0 2px;
+    line-height: 1;
     border-radius: 50%;
+    vertical-align: middle;
     transition: background-color .18s ease, color .18s ease, transform .18s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .jr-header-button:hover,
 .jr-header-button:focus-visible {
-    background: var(--jr-accent-soft);
+    background: var(--jr-hover);
     color: var(--jr-accent);
 }
 
@@ -87,13 +110,29 @@
     transform: scale(.92);
 }
 
+.jr-header-button svg {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    display: block;
+    flex: 0 0 auto;
+    pointer-events: none;
+}
+
 .jr-header-button .material-icons {
     font-size: 1.35em;
+    line-height: 1;
 }
 
 /* Botón dentro de la barra MUI (layout moderno de Jellyfin 12) */
 .jr-mui-button.MuiIconButton-root,
 button.jr-mui-button {
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    align-self: center;
+    flex: 0 0 auto;
     color: inherit;
     border-radius: 50%;
 }
@@ -112,8 +151,8 @@ button.jr-mui-button {
     border-radius: 50%;
     cursor: pointer;
     color: var(--jr-accent-contrast);
-    background: radial-gradient(circle at 30% 25%, #fff6, transparent 55%), var(--jr-accent);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .12) inset;
+    background: var(--jr-accent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .42), 0 0 0 1px var(--jr-divider) inset;
     transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease;
     -webkit-tap-highlight-color: transparent;
 }
@@ -215,10 +254,7 @@ button.jr-mui-button {
 
 .jr-title em {
     font-style: normal;
-    background: linear-gradient(92deg, var(--jr-gold), #fff3c4 45%, var(--jr-accent));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--jr-accent);
 }
 
 .jr-spacer {
@@ -264,7 +300,7 @@ button.jr-mui-button {
     flex-direction: column;
     gap: .6rem;
     border-bottom: 1px solid var(--jr-divider);
-    background: linear-gradient(180deg, rgba(0, 0, 0, .22), transparent);
+    background: linear-gradient(180deg, var(--jr-control-bg), transparent);
 }
 
 .jr-filter-row {
@@ -289,7 +325,7 @@ button.jr-mui-button {
     display: inline-flex;
     padding: 3px;
     gap: 3px;
-    background: rgba(0, 0, 0, .28);
+    background: var(--jr-control-bg);
     border: 1px solid var(--jr-divider);
     border-radius: 999px;
 }
@@ -357,7 +393,7 @@ button.jr-mui-button {
     align-items: center;
     gap: .38em;
     border: 1px solid var(--jr-divider);
-    background: rgba(255, 255, 255, .035);
+    background: var(--jr-control-bg);
     color: var(--jr-text-dim);
     font: inherit;
     font-size: .8rem;
@@ -411,7 +447,7 @@ button.jr-mui-button {
     height: 24px;
     flex: 0 0 auto;
     border-radius: 999px;
-    background: rgba(255, 255, 255, .16);
+    background: var(--jr-control-bg);
     border: 1px solid var(--jr-divider);
     position: relative;
     transition: background-color .2s ease;
@@ -425,9 +461,9 @@ button.jr-mui-button {
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
-    transition: transform .22s cubic-bezier(.34, 1.56, .64, 1);
+    background: var(--jr-text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+    transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background-color .2s ease;
 }
 
 .jr-switch input:checked + .jr-track {
@@ -436,6 +472,7 @@ button.jr-mui-button {
 }
 
 .jr-switch input:checked + .jr-track::after {
+    background: var(--jr-accent-contrast);
     transform: translateX(18px);
 }
 
@@ -450,9 +487,9 @@ button.jr-mui-button {
     font: inherit;
     font-size: .82rem;
     color: var(--jr-text);
-    background: rgba(0, 0, 0, .3);
+    background-color: var(--jr-surface);
     border: 1px solid var(--jr-divider);
-    border-radius: .5rem;
+    border-radius: var(--jr-radius);
     padding: .45em 2.1em .45em .75em;
     max-width: 15rem;
     cursor: pointer;
@@ -460,6 +497,11 @@ button.jr-mui-button {
     background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%;
     background-size: 5px 5px, 5px 5px;
     background-repeat: no-repeat;
+}
+
+.jr-select option {
+    background-color: var(--jr-surface);
+    color: var(--jr-text);
 }
 
 .jr-select:focus-visible {
@@ -581,9 +623,9 @@ button.jr-mui-button {
     place-items: center;
     font-size: 2.6rem;
     font-weight: 800;
-    color: rgba(255, 255, 255, .5);
+    color: var(--jr-text-dim);
     background: linear-gradient(150deg, var(--jr-accent-soft), transparent 65%), var(--jr-surface-2);
-    text-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .4);
 }
 
 /* Destello que recorre la ruleta mientras gira */
@@ -629,10 +671,8 @@ button.jr-mui-button {
     color: var(--jr-accent-contrast);
     padding: .85em 2.3em;
     border-radius: 999px;
-    background:
-        radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .45), transparent 52%),
-        linear-gradient(180deg, var(--jr-accent), var(--jr-accent));
-    box-shadow: 0 10px 26px rgba(0, 0, 0, .42), 0 0 0 1px rgba(255, 255, 255, .16) inset;
+    background: var(--jr-accent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .38), 0 0 0 1px var(--jr-divider) inset;
     display: inline-flex;
     align-items: center;
     gap: .6em;
@@ -756,8 +796,8 @@ button.jr-mui-button {
     text-transform: uppercase;
     padding: .3em .55em;
     border-radius: .35rem;
-    background: var(--jr-gold);
-    color: #1a1206;
+    background: var(--jr-accent);
+    color: var(--jr-accent-contrast);
     box-shadow: 0 3px 10px rgba(0, 0, 0, .45);
 }
 
@@ -808,8 +848,8 @@ button.jr-mui-button {
 }
 
 .jr-pill.jr-rating {
-    color: var(--jr-gold);
-    border-color: var(--jr-gold-dim);
+    color: var(--jr-rating-color);
+    border-color: var(--jr-accent-line);
     font-weight: 700;
 }
 
@@ -843,7 +883,7 @@ button.jr-mui-button {
     padding: .68em 1.15em;
     border-radius: 999px;
     border: 1px solid var(--jr-divider);
-    background: rgba(255, 255, 255, .05);
+    background: var(--jr-control-bg);
     color: var(--jr-text);
     transition: background-color .18s ease, transform .16s ease, border-color .18s ease;
 }
@@ -971,7 +1011,7 @@ button.jr-mui-button {
     border-radius: 4px;
     padding: .05em .38em;
     font-size: .95em;
-    background: rgba(0, 0, 0, .3);
+    background: var(--jr-control-bg);
 }
 
 /* ------------------------------------------------------------------ */

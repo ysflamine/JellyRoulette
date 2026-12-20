@@ -183,7 +183,7 @@
        ------------------------------------------------------------------ */
 
     var DICE_SVG =
-        '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">' +
         '<rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" opacity=".18"/>' +
         '<rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.7"/>' +
         '<circle cx="8.5" cy="8.5" r="1.6" fill="currentColor"/>' +
@@ -223,15 +223,22 @@
         }
 
         btn.type = 'button';
-        btn.className = kind === 'legacy'
-            ? 'jr-header-button headerButton headerButtonRight jr-root'
-            : 'jr-header-button jr-mui-button MuiIconButton-root MuiIconButton-sizeLarge jr-root';
+        if (kind === 'legacy') {
+            btn.classList.add('jr-header-button', 'headerButton', 'headerButtonRight', 'jr-root');
+        } else {
+            btn.classList.add(
+                'jr-header-button',
+                'jr-mui-button',
+                'MuiButtonBase-root',
+                'MuiIconButton-root',
+                'MuiIconButton-colorInherit',
+                'MuiIconButton-sizeLarge',
+                'jr-root'
+            );
+        }
         btn.setAttribute('aria-label', 'JellyRoulette');
         btn.title = 'JellyRoulette — ¿qué vemos hoy?';
-        btn.innerHTML =
-            (kind === 'legacy'
-                ? '<span class="material-icons" aria-hidden="true">casino</span>'
-                : DICE_SVG);
+        btn.innerHTML = DICE_SVG;
 
         btn.addEventListener('click', function (ev) {
             ev.preventDefault();
@@ -288,7 +295,7 @@
                 // La caja que agrupa los botones de la derecha es la penúltima hija.
                 var kids = toolbar.children;
                 var anchor = kids.length >= 2 ? kids[kids.length - 2] : toolbar;
-                return { anchor: anchor, first: true };
+                return { anchor: anchor, scope: toolbar, first: true };
             },
             create: function () { return makeHeaderButton('mui'); }
         },
@@ -296,10 +303,11 @@
             // Layout clásico → zona derecha de la cabecera
             id: 'legacy-header',
             find: function () {
-                var right = document.querySelector('.skinHeader .headerRight');
+                var header = document.querySelector('.skinHeader');
+                var right = header && header.querySelector('.headerRight');
                 if (!right) return null;
                 var search = right.querySelector('.headerSearchButton');
-                return { anchor: right, before: search || null };
+                return { anchor: right, scope: header, before: search || null };
             },
             create: function () { return makeHeaderButton('legacy'); }
         },
@@ -333,6 +341,7 @@
 
     function applyRecipes() {
         var placedAny = false;
+        entryPoints = entryPoints.filter(function (node) { return node && node.isConnected; });
 
         for (var i = 0; i < recipes.length; i++) {
             var recipe = recipes[i];
@@ -342,7 +351,8 @@
                     continue;
                 }
 
-                var existing = found.anchor.querySelector('.jr-header-button, .jr-drawer-link');
+                var scope = found.scope || found.anchor;
+                var existing = scope.querySelector('.jr-header-button, .jr-drawer-link');
                 if (existing) {
                     placedAny = true;
                     continue;

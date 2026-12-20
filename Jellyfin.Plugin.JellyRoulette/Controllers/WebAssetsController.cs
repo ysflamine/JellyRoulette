@@ -91,11 +91,11 @@ public class WebAssetsController : ControllerBase
 
         // La versión del plugin como clave de caché: al actualizar el plugin cambia la URL
         // y el navegador descarga la copia nueva sin que el usuario borre nada.
+        // No reflejamos el parámetro de consulta sin validar en cabeceras HTTP.
         var version = Plugin.VersionString;
-        var cacheValue = string.IsNullOrEmpty(cacheBuster) ? version : $"{version}-{cacheBuster}";
 
         Response.Headers.CacheControl = "public, max-age=300";
-        Response.Headers["X-JellyRoulette-Version"] = cacheValue;
+        Response.Headers["X-JellyRoulette-Version"] = version;
 
         return File(stream, contentType);
     }

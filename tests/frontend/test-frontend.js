@@ -144,6 +144,9 @@ async function run(layout, mobile) {
 
     const entry = w.document.querySelector('.jr-header-button');
     check('botón de cabecera inyectado', !!entry);
+    const entrySvg = entry && entry.querySelector('svg');
+    check('icono SVG de cabecera con dimensiones explícitas (24×24)',
+        !!entrySvg && entrySvg.getAttribute('width') === '24' && entrySvg.getAttribute('height') === '24');
     const drawerLink = w.document.querySelector('.jr-drawer-link');
     check('enlace en el cajón de navegación', layout === 'legacy' ? !!drawerLink : true);
 
@@ -151,12 +154,16 @@ async function run(layout, mobile) {
     await new Promise((r) => setTimeout(r, 1200));
     w.eval(uiSrc);
     check('interfaz cargada', w.JellyRoulette.uiLoaded === true);
+    check('sin fuga de globales i18n (window.t / window.initI18n)',
+        typeof w.t === 'undefined' && typeof w.initI18n === 'undefined');
 
     w.JellyRoulette.open();
     await new Promise((r) => setTimeout(r, 600));
 
     const overlay = w.document.getElementById('jr-overlay');
     check('overlay abierto', !!overlay && overlay.dataset.open === 'true');
+    check('tema muestreado usa --jr-sampled-* sin pisar --jr-accent',
+        !overlay.style.getPropertyValue('--jr-accent') && !!overlay.style.getPropertyValue('--jr-sampled-accent'));
 
     const chips = overlay.querySelectorAll('.jr-chip');
     check('chips de género pintados (4 = Todo + 3)', chips.length === 4, 'obtenidos: ' + chips.length);
